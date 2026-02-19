@@ -76,9 +76,9 @@ export function DashboardStats() {
 
   const getDifficultyTone = (level: number) => {
     const tones = {
-      1: "border-emerald-300/80 bg-emerald-50 text-emerald-700",
-      2: "border-amber-300/80 bg-amber-50 text-amber-700",
-      3: "border-rose-300/80 bg-rose-50 text-rose-700",
+      1: "border-emerald-300/80 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-800/60 dark:text-emerald-400",
+      2: "border-amber-300/80 bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:border-amber-800/60 dark:text-amber-400",
+      3: "border-rose-300/80 bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:border-rose-800/60 dark:text-rose-400",
     };
     return tones[level as keyof typeof tones] || "border-border";
   };
@@ -156,7 +156,7 @@ export function DashboardStats() {
     return (
       <div className="flex min-h-[360px] items-center justify-center">
         <div className="space-y-3 text-center">
-          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-black border-t-transparent" />
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-black border-t-transparent dark:border-white/60 dark:border-t-transparent" />
           <p className="text-sm text-muted-foreground">Loading your stats...</p>
         </div>
       </div>
@@ -173,10 +173,10 @@ export function DashboardStats() {
   return (
     <div className="space-y-6">
       {dueReviews.length > 0 && (
-        <Alert className="border-[#ffa11666] bg-[#fff4e5]">
-          <AlertCircle className="h-4 w-4 text-[#a15c00]" />
+        <Alert className="border-[#ffa11666] bg-[#fff4e5] dark:bg-[#130e00] dark:border-[#ffa116]/25">
+          <AlertCircle className="h-4 w-4 text-[#a15c00] dark:text-[#ffa116]" />
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-sm text-[#5f3600]">
+            <span className="text-sm text-[#5f3600] dark:text-[#f0c060]">
               <strong>{dueReviews.length}</strong> review{dueReviews.length > 1 ? "s are" : " is"} due.
               Keep retention high by clearing the queue.
             </span>
@@ -313,7 +313,7 @@ export function DashboardStats() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 rounded-lg text-muted-foreground hover:bg-rose-50 hover:text-rose-600"
+                        className="h-8 w-8 rounded-lg text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
                         onClick={() => handleDeleteSubmission(submission)}
                         disabled={deletingSubmissionId === submission.id}
                         aria-label={`Delete ${submission.problem.title}`}

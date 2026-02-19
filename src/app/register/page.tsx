@@ -98,7 +98,7 @@ export default function RegisterPage() {
   };
 
   const PasswordCheck = ({ passed, text }: { passed: boolean; text: string }) => (
-    <div className={`flex items-center gap-2 text-xs ${passed ? "text-emerald-700" : "text-muted-foreground"}`}>
+    <div className={`flex items-center gap-2 text-xs ${passed ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"}`}>
       {passed ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
       <span>{text}</span>
     </div>
@@ -189,7 +189,7 @@ export default function RegisterPage() {
                 disabled={isLoading}
               />
               {formData.confirmPassword && formData.password !== formData.confirmPassword && (
-                <p className="text-xs text-rose-600">Passwords do not match</p>
+                <p className="text-xs text-rose-600 dark:text-rose-400">Passwords do not match</p>
               )}
             </div>
 

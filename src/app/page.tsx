@@ -56,7 +56,7 @@ export default function Home() {
       </section>
 
       <section className="grid gap-4 sm:grid-cols-3">
-        <Card className="bg-black text-white">
+        <Card className="bg-black text-white dark:bg-white/[0.05] dark:border-white/[0.07]">
           <CardContent className="flex items-center justify-between py-6">
             <div>
               <p className="text-xs uppercase tracking-[0.18em] text-white/70">Focus</p>
@@ -85,7 +85,7 @@ export default function Home() {
         {features.map((feature) => (
           <Card key={feature.title} className="h-full">
             <CardHeader>
-              <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border/80 bg-white">
+              <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border/80 bg-white dark:bg-white/[0.06]">
                 <feature.icon className="h-5 w-5" />
               </div>
               <CardTitle className="text-xl">{feature.title}</CardTitle>

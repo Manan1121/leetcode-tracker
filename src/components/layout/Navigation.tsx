@@ -5,6 +5,7 @@ import { useSession, signOut } from "next-auth/react";
 import { usePathname, useRouter } from "next/navigation";
 import { User, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,7 +46,7 @@ export function Navigation() {
         <div className="flex h-16 items-center justify-between gap-3">
           <div className="flex items-center gap-8">
             <Link href="/" className="group inline-flex items-center gap-3">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-black/20 bg-black text-xs font-bold text-white shadow-sm transition-transform group-hover:-translate-y-0.5">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-black/20 bg-black text-xs font-bold text-white shadow-sm transition-transform group-hover:-translate-y-0.5 dark:border-white/10 dark:bg-white/8">
                 LC
               </span>
               <span className="text-[0.95rem] font-semibold tracking-tight">
@@ -67,7 +68,7 @@ export function Navigation() {
                       className={cn(
                         "rounded-lg px-3 py-2 text-sm font-medium tracking-tight transition-colors",
                         isActive
-                          ? "bg-black text-white"
+                          ? "bg-black text-white dark:bg-white/[0.08] dark:text-foreground dark:ring-1 dark:ring-white/[0.08]"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -80,6 +81,7 @@ export function Navigation() {
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             {status === "loading" ? (
               <div className="h-8 w-24 animate-pulse rounded-lg bg-muted" />
             ) : status === "authenticated" ? (
@@ -154,7 +156,7 @@ export function Navigation() {
                   className={cn(
                     "shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold tracking-wide",
                     isActive
-                      ? "bg-black text-white"
+                      ? "bg-black text-white dark:bg-white/[0.08] dark:text-foreground dark:ring-1 dark:ring-white/[0.08]"
                       : "border border-border/80 bg-card text-muted-foreground"
                   )}
                 >

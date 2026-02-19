@@ -139,9 +139,9 @@ export default function SchedulePage() {
 
   const getDifficultyTone = (level: number) => {
     const tones = {
-      1: 'border-emerald-300/80 bg-emerald-50 text-emerald-700',
-      2: 'border-amber-300/80 bg-amber-50 text-amber-700',
-      3: 'border-rose-300/80 bg-rose-50 text-rose-700',
+      1: 'border-emerald-300/80 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-800/60 dark:text-emerald-400',
+      2: 'border-amber-300/80 bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:border-amber-800/60 dark:text-amber-400',
+      3: 'border-rose-300/80 bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:border-rose-800/60 dark:text-rose-400',
     };
     return tones[level as keyof typeof tones] || 'border-border';
   };
@@ -177,16 +177,16 @@ export default function SchedulePage() {
         </p>
       </header>
 
-      <Card className="border-[#ffa1165e] bg-[#fff6e8]">
+      <Card className="border-[#ffa1165e] bg-[#fff6e8] dark:bg-[#110d00] dark:border-[#ffa116]/22">
         <CardContent className="flex flex-wrap items-center justify-between gap-4 py-6">
           <div className="space-y-2">
-            <p className="text-sm font-semibold text-[#5a3300]">Today&apos;s objective</p>
-            <p className="text-sm text-[#714200]">
+            <p className="text-sm font-semibold text-[#5a3300] dark:text-[#ffa116]">Today&apos;s objective</p>
+            <p className="text-sm text-[#714200] dark:text-[#d49830]">
               Handle <strong>{overdueSubmissions.length + dueTodaySubmissions.length}</strong> urgent review
               {overdueSubmissions.length + dueTodaySubmissions.length === 1 ? '' : 's'} first.
             </p>
             {overdueSubmissions.length > 0 && (
-              <p className="inline-flex items-center gap-1 text-xs font-medium text-rose-700">
+              <p className="inline-flex items-center gap-1 text-xs font-medium text-rose-700 dark:text-rose-400">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 {overdueSubmissions.length} overdue need attention.
               </p>
@@ -207,12 +207,12 @@ export default function SchedulePage() {
       </Card>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className={overdueSubmissions.length > 0 ? 'border-rose-300/80' : ''}>
+        <Card className={overdueSubmissions.length > 0 ? 'border-rose-300/80 dark:border-rose-800/50' : ''}>
           <CardHeader className="pb-1">
             <CardTitle className="text-sm text-muted-foreground">Overdue</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className={`text-3xl font-semibold ${overdueSubmissions.length > 0 ? 'text-rose-600' : ''}`}>
+            <p className={`text-3xl font-semibold ${overdueSubmissions.length > 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>
               {overdueSubmissions.length}
             </p>
           </CardContent>
@@ -292,7 +292,7 @@ export default function SchedulePage() {
               {loadByDay.map((entry) => (
                 <div key={entry.day.toISOString()} className="flex flex-1 flex-col items-center gap-1">
                   <div
-                    className="w-full rounded-sm bg-black/80"
+                    className="w-full rounded-sm bg-black/80 dark:bg-foreground/70"
                     style={{
                       height: `${Math.max((entry.count / maxLoad) * 68, entry.count > 0 ? 8 : 2)}px`,
                       opacity: entry.count > 0 ? 1 : 0.22,
@@ -421,7 +421,7 @@ export default function SchedulePage() {
                     <div
                       key={index}
                       className={`min-h-[96px] rounded-xl border p-2.5 ${
-                        isToday ? 'border-[#ffa11699] bg-[#fff4e5]' : 'border-border/70 bg-background/65'
+                        isToday ? 'border-[#ffa11699] bg-[#fff4e5] dark:bg-[#110d00] dark:border-[#ffa116]/40' : 'border-border/70 bg-background/65'
                       }`}
                     >
                       <p className="text-sm font-semibold">{format(day, 'd')}</p>

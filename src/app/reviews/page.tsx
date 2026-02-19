@@ -121,9 +121,9 @@ export default function ReviewsPage() {
             <p className="text-xs text-muted-foreground">Current queue</p>
           </CardContent>
         </Card>
-        <Card className="bg-black text-white">
+        <Card className="bg-black text-white dark:bg-white/[0.05] dark:border-white/[0.07]">
           <CardHeader className="pb-1">
-            <CardTitle className="text-sm text-white/70">Goal</CardTitle>
+            <CardTitle className="text-sm text-white/70 dark:text-foreground/50">Goal</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-xl font-semibold">Finish today&apos;s list</p>

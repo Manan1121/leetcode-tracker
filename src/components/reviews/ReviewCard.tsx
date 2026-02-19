@@ -20,11 +20,11 @@ interface ReviewState {
 }
 
 const recallRatings = [
-  { level: 1, label: 'Forgot', tone: 'border-rose-300 text-rose-700 hover:bg-rose-50' },
-  { level: 2, label: 'Hard', tone: 'border-orange-300 text-orange-700 hover:bg-orange-50' },
-  { level: 3, label: 'Okay', tone: 'border-amber-300 text-amber-700 hover:bg-amber-50' },
-  { level: 4, label: 'Easy', tone: 'border-emerald-300 text-emerald-700 hover:bg-emerald-50' },
-  { level: 5, label: 'Perfect', tone: 'border-teal-300 text-teal-700 hover:bg-teal-50' },
+  { level: 1, label: 'Forgot', tone: 'border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-800/60 dark:text-rose-400 dark:hover:bg-rose-950/40' },
+  { level: 2, label: 'Hard', tone: 'border-orange-300 text-orange-700 hover:bg-orange-50 dark:border-orange-800/60 dark:text-orange-400 dark:hover:bg-orange-950/40' },
+  { level: 3, label: 'Okay', tone: 'border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-800/60 dark:text-amber-400 dark:hover:bg-amber-950/40' },
+  { level: 4, label: 'Easy', tone: 'border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800/60 dark:text-emerald-400 dark:hover:bg-emerald-950/40' },
+  { level: 5, label: 'Perfect', tone: 'border-teal-300 text-teal-700 hover:bg-teal-50 dark:border-teal-800/60 dark:text-teal-400 dark:hover:bg-teal-950/40' },
 ];
 
 export function ReviewCard({ submission, onReviewed }: ReviewCardProps) {
@@ -64,9 +64,9 @@ export function ReviewCard({ submission, onReviewed }: ReviewCardProps) {
 
   const getDifficultyColor = (level: number): string => {
     const colors: Record<number, string> = {
-      1: 'border-emerald-300/80 bg-emerald-50 text-emerald-700',
-      2: 'border-amber-300/80 bg-amber-50 text-amber-700',
-      3: 'border-rose-300/80 bg-rose-50 text-rose-700',
+      1: 'border-emerald-300/80 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-800/60 dark:text-emerald-400',
+      2: 'border-amber-300/80 bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:border-amber-800/60 dark:text-amber-400',
+      3: 'border-rose-300/80 bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:border-rose-800/60 dark:text-rose-400',
     };
     return colors[level] || 'border-border';
   };
@@ -161,7 +161,7 @@ export function ReviewCard({ submission, onReviewed }: ReviewCardProps) {
                   Previous Solution
                 </h4>
                 {submission.solution ? (
-                  <pre className="overflow-x-auto rounded-xl border border-border/70 bg-white/80 p-4 text-sm">
+                  <pre className="overflow-x-auto rounded-xl border border-border/70 bg-white/80 p-4 text-sm dark:bg-black/40 dark:border-white/[0.06]">
                     <code>{submission.solution}</code>
                   </pre>
                 ) : (
