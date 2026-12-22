@@ -1,44 +1,72 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 
-export async function GET() {
+const SEARCH_QUERY = `
+  query searchProblems($keywords: String) {
+    problemsetQuestionList: questionList(
+      categorySlug: "algorithms"
+      limit: 100
+      skip: 0
+      filters: { searchKeywords: $keywords }
+    ) {
+      questions: data {
+        questionFrontendId
+        title
+        titleSlug
+        difficulty
+        isPaidOnly
+      }
+    }
+  }
+`;
+
+const DIFFICULTY_LEVELS = { Easy: 1, Medium: 2, Hard: 3 } as const;
+
+interface Question {
+  questionFrontendId: string;
+  title: string;
+  titleSlug: string;
+  difficulty: keyof typeof DIFFICULTY_LEVELS;
+  isPaidOnly: boolean;
+}
+
+export async function GET(request: NextRequest) {
+  const keywords = request.nextUrl.searchParams.get('q')?.trim().slice(0, 100);
+  if (!keywords) {
+    return NextResponse.json({ error: 'Missing search query' }, { status: 400 });
+  }
+
   try {
-    // Fetch from LeetCode API
-    const response = await fetch('https://leetcode.com/api/problems/algorithms/', {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-      },
+    const response = await fetch('https://leetcode.com/graphql', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: SEARCH_QUERY, variables: { keywords } }),
       // Cache for 1 hour
-      next: { revalidate: 3600 }
+      next: { revalidate: 3600 },
     });
 
     if (!response.ok) {
-      throw new Error('Failed to fetch from LeetCode');
+      throw new Error(`LeetCode responded with ${response.status}`);
     }
 
-    const data = await response.json();
-    
-    return NextResponse.json(data);
+    const { data } = await response.json();
+    const questions: Question[] | undefined = data?.problemsetQuestionList?.questions;
+    if (!questions) {
+      throw new Error('Unexpected response from LeetCode');
+    }
+
+    return NextResponse.json({
+      stat_status_pairs: questions.map((question) => ({
+        stat: {
+          question__title: question.title,
+          question__title_slug: question.titleSlug,
+          frontend_question_id: Number(question.questionFrontendId),
+        },
+        difficulty: { level: DIFFICULTY_LEVELS[question.difficulty] },
+        paid_only: question.isPaidOnly,
+      })),
+    });
   } catch (error) {
     console.error('LeetCode API error:', error);
-    
-    // Return sample data for development if API fails
-    return NextResponse.json({
-      stat_status_pairs: [
-        {
-          stat: {
-            question_id: 1,
-            question__title: "Two Sum",
-            question__title_slug: "two-sum",
-            frontend_question_id: 1,
-            total_acs: 1000000,
-            total_submitted: 2000000
-          },
-          difficulty: { level: 1 },
-          paid_only: false
-        }
-      ],
-      num_total: 3000,
-      num_solved: 0
-    });
+    return NextResponse.json({ error: 'LeetCode search is unavailable' }, { status: 502 });
   }
 }
