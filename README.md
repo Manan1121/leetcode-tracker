@@ -125,7 +125,6 @@ Visit `http://localhost:3000` to see your application running!
 │   │   ├── api/               # API routes
 │   │   │   ├── auth/          # Authentication endpoints
 │   │   │   ├── cron/          # Scheduled job endpoints
-│   │   │   ├── problems/      # Problem management
 │   │   │   └── reviews/       # Review system
 │   │   ├── dashboard/         # Dashboard page
 │   │   ├── problems/          # Problem tracking page
