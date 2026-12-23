@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
@@ -78,7 +79,16 @@ export function SyncOnOpen({ connected, stale }: { connected: boolean; stale: bo
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [connected, router, sync]);
 
-  if (!connected) return null;
+  if (!connected) {
+    return (
+      <Link
+        href="/settings#leetcode"
+        className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      >
+        Connect LeetCode
+      </Link>
+    );
+  }
 
   return (
     <button
