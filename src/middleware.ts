@@ -1,20 +1,7 @@
 import { withAuth } from "next-auth/middleware";
-import { NextResponse } from "next/server";
 
-export default withAuth(
-  function middleware(req) {
-    return NextResponse.next();
-  },
-  {
-    callbacks: {
-      authorized: ({ token }) => !!token,
-    },
-  }
-);
+export default withAuth({ pages: { signIn: "/login" }, callbacks: { authorized: ({ token }) => !!token } });
 
 export const config = {
-  matcher: [
-    "/dashboard/:path*",
-    "/problems/:path*",
-  ],
+  matcher: ["/today/:path*", "/review/:path*", "/library/:path*", "/patterns/:path*", "/progress/:path*", "/mock/:path*", "/settings/:path*"],
 };

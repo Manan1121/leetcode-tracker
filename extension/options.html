@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Connect LeetCode Tracker</title>
+  <link rel="stylesheet" href="ui.css" />
+  <body>
+    <main class="options">
+      <section id="connected" hidden>
+        <h1>Connected</h1>
+        <p>Solves are logged to <strong id="account"></strong> at <a id="origin" target="_blank"></a>.</p>
+        <p class="soft">Submit a problem on LeetCode and a card appears when it's accepted. Reload any LeetCode tabs that were already open.</p>
+        <div class="row">
+          <a class="button primary" href="https://leetcode.com/problemset/" target="_blank">Open LeetCode</a>
+          <button type="button" id="disconnect">Disconnect</button>
+        </div>
+        <p id="unsent" class="error" role="status"></p>
+      </section>
+      <form id="form" hidden>
+        <h1>Connect your tracker</h1>
+        <ol>
+          <li>Open Settings in your tracker and find Browser extension.</li>
+          <li>Choose Create connection code, then copy it.</li>
+          <li>Paste it here.</li>
+        </ol>
+        <label for="code">Connection code</label>
+        <input id="code" type="password" autocomplete="off" spellcheck="false" aria-describedby="message" />
+        <div><button class="primary" id="submit">Connect</button></div>
+        <p id="message" role="status"></p>
+        <p class="soft">The extension reads the submissions you make on LeetCode and their results. It never sees your LeetCode password, and sends nothing anywhere except your tracker.</p>
+      </form>
+    </main>
+    <script src="lib.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

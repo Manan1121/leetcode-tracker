@@ -1,5 +1,3 @@
-import { NextRequest } from 'next/server';
-
 interface RateLimitStore {
   [key: string]: {
     count: number;
@@ -30,7 +28,7 @@ export function rateLimit(
   return true;
 }
 
-export function getRateLimitIdentifier(request: NextRequest): string {
+export function getRateLimitIdentifier(request: Request): string {
   // Try to get IP from various headers
   const forwarded = request.headers.get('x-forwarded-for');
   const real = request.headers.get('x-real-ip');

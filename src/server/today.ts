@@ -1,0 +1,171 @@
+import type { Problem, Review, Submission, User } from "@prisma/client";
+import { dateToKey, dayKey, diffDays, addDays, type DayKey } from "@/lib/core/dates";
+import { SOLVE_MINUTES } from "@/lib/core/memory";
+import { patternName, patternOf, pickFromList, pickNew, readiness, type PatternReadiness, type TrackedProblem } from "@/lib/core/patterns";
+import { buildPlan, phaseFor, RECALL_MINUTES, type Phase } from "@/lib/core/plan";
+import { prisma } from "./db";
+import { getFocusList } from "./lists";
+import { ensureMemory } from "./memory";
+
+const NEW_PICKS = 8;
+
+export type TrackedSubmission = Submission & { problem: Problem; reviews: Review[] };
+
+export async function loadTracked(user: User): Promise<TrackedSubmission[]> {
+  await ensureMemory(user);
+  return prisma.submission.findMany({
+    where: { userId: user.id },
+    include: { problem: true, reviews: { orderBy: { reviewedAt: "asc" } } },
+  });
+}
+
+export const toTracked = (s: TrackedSubmission, timezone: string): TrackedProblem => ({
+  slug: s.problem.titleSlug,
+  pattern: patternOf(s.problem.titleSlug, s.problem.topics),
+  stability: s.stability ?? 1,
+  lastDay: dayKey(s.lastReviewedAt ?? s.solvedAt, timezone),
+});
+
+/** Minutes a review took, or a fair guess when it wasn't timed. */
+export const minutesOf = (review: Review, difficulty: number) =>
+  review.timeSpent ?? (review.kind === "recall" ? RECALL_MINUTES : SOLVE_MINUTES[difficulty] ?? 22);
+
+/** Consecutive active days, still alive if today hasn't been started yet. */
+export function streak(days: ReadonlySet<DayKey>, today: DayKey): number {
+  let day = days.has(today) ? today : addDays(today, -1);
+  let count = 0;
+  while (days.has(day)) {
+    count++;
+    day = addDays(day, -1);
+  }
+  return count;
+}
+
+export interface TodayItem {
+  key: string;
+  kind: "recall" | "resolve" | "new";
+  submissionId: string | null;
+  number: number;
+  title: string;
+  slug: string;
+  difficulty: number;
+  pattern: string | null;
+  minutes: number;
+  why: string;
+}
+
+export interface TodayData {
+  today: DayKey;
+  phase: Phase;
+  interviewDate: DayKey | null;
+  daysLeft: number | null;
+  dailyMinutes: number;
+  spentMinutes: number;
+  items: TodayItem[];
+  deferred: number;
+  done: { id: string; title: string; slug: string; kind: string; grade: number }[];
+  toRate: { reviewId: string; title: string; slug: string; number: number; difficulty: number; day: DayKey }[];
+  streak: number;
+  patterns: PatternReadiness[];
+  tracked: number;
+  /** Reviews falling due each day from tomorrow: two weeks, or up to the interview if later */
+  upcoming: { day: DayKey; count: number }[];
+}
+
+/** @param extraMinutes added to today's budget when someone chooses to keep going */
+export async function getToday(user: User, extraMinutes = 0): Promise<TodayData> {
+  const today = dayKey(new Date(), user.timezone);
+  const rows = await loadTracked(user);
+  const tracked = rows.map((s) => toTracked(s, user.timezone));
+  const phase = phaseFor(today, user.interviewDate);
+  const daysLeft = user.interviewDate && user.interviewDate >= today ? diffDays(today, user.interviewDate) : null;
+
+  const events = rows.flatMap((s) => s.reviews.map((review) => ({ review, s, day: dayKey(review.reviewedAt, user.timezone) })));
+  const doneToday = events.filter((e) => e.day === today);
+  const spent = (list: typeof events) => list.reduce((sum, e) => sum + minutesOf(e.review, e.s.problem.difficulty), 0);
+  const spentMinutes = spent(doneToday);
+
+  const byId = new Map(rows.map((s) => [s.id, s]));
+  const focus = await getFocusList(user.id);
+  const fromList = focus ? pickFromList(focus, tracked, today, NEW_PICKS) : [];
+  const newPicks = [...fromList, ...pickNew(tracked, today, NEW_PICKS - fromList.length, new Set(fromList.map((p) => p.problem.slug)))];
+  const plan = buildPlan({
+    today,
+    phase,
+    dailyMinutes: user.dailyMinutes + extraMinutes,
+    spentMinutes,
+    spentOnNew: spent(doneToday.filter((e) => e.review.kind === "solve")),
+    newPicks,
+    reviews: rows.map((s) => ({
+      id: s.id,
+      difficulty: s.problem.difficulty,
+      stability: s.stability ?? 1,
+      lastDay: dayKey(s.lastReviewedAt ?? s.solvedAt, user.timezone),
+      dueDay: s.nextReviewDate ? dateToKey(s.nextReviewDate) : today,
+      lastGrade: s.reviews[s.reviews.length - 1]?.grade ?? 3,
+      lastCodedDay: dayKey(s.solvedAt, user.timezone),
+    })),
+  });
+
+  const items = plan.items.map((item): TodayItem => {
+    if (item.type === "new") {
+      const { problem, why } = newPicks.find((p) => p.problem.slug === item.slug)!;
+      return { key: `new:${item.slug}`, kind: "new", submissionId: null, number: problem.id, title: problem.title, slug: problem.slug, difficulty: problem.difficulty, pattern: problem.pattern && patternName(problem.pattern), minutes: item.minutes, why };
+    }
+    const s = byId.get(item.id)!;
+    const pattern = patternOf(s.problem.titleSlug, s.problem.topics);
+    const percent = `${Math.round(item.recall * 100)}% likely to remember`;
+    return {
+      key: `review:${s.id}`,
+      kind: item.kind,
+      submissionId: s.id,
+      number: s.problem.id,
+      title: s.problem.title,
+      slug: s.problem.titleSlug,
+      difficulty: s.problem.difficulty,
+      pattern: pattern && patternName(pattern),
+      minutes: item.minutes,
+      why: item.due ? percent : `Early look before your interview, ${percent}`,
+    };
+  });
+
+  return {
+    today,
+    phase,
+    interviewDate: daysLeft === null ? null : user.interviewDate,
+    daysLeft,
+    dailyMinutes: user.dailyMinutes,
+    spentMinutes,
+    items,
+    deferred: plan.deferred,
+    done: doneToday
+      .sort((a, b) => a.review.reviewedAt.getTime() - b.review.reviewedAt.getTime())
+      .map(({ review, s }) => ({ id: review.id, title: s.problem.title, slug: s.problem.titleSlug, kind: review.kind, grade: review.grade })),
+    toRate: events
+      .filter((e) => !e.review.confirmed)
+      .sort((a, b) => b.review.reviewedAt.getTime() - a.review.reviewedAt.getTime())
+      .map(({ review, s, day }) => ({ reviewId: review.id, title: s.problem.title, slug: s.problem.titleSlug, number: s.problem.id, difficulty: s.problem.difficulty, day })),
+    streak: streak(new Set(events.map((e) => e.day)), today),
+    patterns: readiness(tracked, user.interviewDate && daysLeft !== null ? user.interviewDate : today),
+    tracked: rows.length,
+    upcoming: Array.from({ length: Math.max(14, Math.min(daysLeft ?? 0, 180)) }, (_, i) => {
+      const day = addDays(today, i + 1);
+      return { day, count: rows.filter((s) => s.nextReviewDate && dateToKey(s.nextReviewDate) === day).length };
+    }),
+  };
+}
+
+export interface SessionCard {
+  submissionId: string;
+  number: number;
+  title: string;
+  slug: string;
+  difficulty: number;
+  pattern: string | null;
+  kind: "recall" | "resolve";
+  notes: string | null;
+  solution: string | null;
+  language: string;
+  pastMistakes: string[];
+  intervals: Record<1 | 2 | 3 | 4, number>;
+}
