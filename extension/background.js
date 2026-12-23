@@ -1,24 +1,33 @@
 // Holds the connection to the tracker and a queue, so a solve is never lost
 // because the tracker was down or the laptop was offline.
-importScripts("lib.js");
+// Chrome loads background.js as a service worker; Firefox/Zen loads lib.js before background.js via background.scripts.
+if (!globalThis.LCT && typeof importScripts === "function") importScripts("lib.js");
 
-const { shouldRetry } = LCT;
+const { ext, shouldRetry } = LCT;
 const MAX_QUEUE = 200;
 const TIMER_TTL_MS = 2 * 86_400_000;
 
-// The token stays out of reach of anything running on a web page.
-void chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
+// The token stays out of reach of anything running on a web page where supported.
+if (typeof ext.storage?.local?.setAccessLevel === "function") {
+  void Promise.resolve(ext.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" })).catch(() => {});
+}
 
-const read = async (key, fallback) => (await chrome.storage.local.get(key))[key] ?? fallback;
-const write = (values) => chrome.storage.local.set(values);
+const read = async (key, fallback) => (await ext.storage.local.get(key))[key] ?? fallback;
+const write = (values) => ext.storage.local.set(values);
 
 /** Runs tasks one at a time. */
 function line() {
   let last = Promise.resolve();
   return (task) => {
-    const run = last.then(task);
-    last = run.catch(() => {});
-    return run;
+    const run = async () => {
+      try {
+        await last;
+      } catch {}
+      return task();
+    };
+    const current = run();
+    last = current;
+    return current;
   };
 }
 // Sending can be slow, so saving to the queue has its own line and never waits for it.
@@ -83,22 +92,24 @@ async function refresh() {
     } else if (answer.status === 401) text = "!";
     else return null;
   }
-  await chrome.action.setBadgeBackgroundColor({ color: "#ffa116" });
-  await chrome.action.setBadgeTextColor({ color: "#111111" });
-  await chrome.action.setBadgeText({ text });
+  await ext.action.setBadgeBackgroundColor({ color: "#ffa116" });
+  if (typeof ext.action.setBadgeTextColor === "function") {
+    await ext.action.setBadgeTextColor({ color: "#111111" });
+  }
+  await ext.action.setBadgeText({ text });
   return data;
 }
 
 async function dropOldTimers() {
-  const all = await chrome.storage.local.get(null);
+  const all = await ext.storage.local.get(null);
   const old = Object.keys(all).filter((key) => key.startsWith("timer:") && Date.now() - all[key].at > TIMER_TTL_MS);
-  if (old.length > 0) await chrome.storage.local.remove(old);
+  if (old.length > 0) await ext.storage.local.remove(old);
 }
 
 const handlers = {
   loadTimer: ({ slug }) => read(`timer:${slug}`, null),
   saveTimer: ({ slug, timer }) => write({ [`timer:${slug}`]: timer }),
-  openOptions: () => chrome.runtime.openOptionsPage(),
+  openOptions: () => ext.runtime.openOptionsPage(),
 
   solve: async ({ solve }) => {
     if (!(await read("connection"))) return { state: "disconnected" };
@@ -125,7 +136,7 @@ const handlers = {
 // Only the extension's own pages may use these.
 const privateHandlers = {
   state: async () => {
-    const connection = await read("connection");
+    const connection = await read("connection", null);
     return {
       connection: connection && { origin: connection.origin, account: connection.account, revoked: !!connection.revoked },
       waiting: (await read("queue", [])).length,
@@ -142,7 +153,10 @@ const privateHandlers = {
       // Solves waiting for one account must never end up in another.
       if (previous && (previous.origin !== origin || previous.id !== data.id)) await changeQueue(() => []);
       await write({ connection: { origin, token, id: data.id, account: data.account } });
-      void inTurn(flush).then(refresh);
+      void (async () => {
+        await inTurn(flush);
+        await refresh();
+      })();
       return { ok: true };
     }
     if (status === 401) return { ok: false, error: "That code is no longer valid. Make a new one in your tracker's Settings." };
@@ -151,25 +165,40 @@ const privateHandlers = {
   disconnect: async () => {
     const connection = await read("connection");
     if (connection && !connection.revoked) await call(connection, "connect", { method: "DELETE" });
-    await chrome.storage.local.remove(["connection", "queue", "answers"]);
+    await ext.storage.local.remove(["connection", "queue", "answers"]);
     await refresh();
   },
 };
 
-chrome.runtime.onMessage.addListener((message, sender, reply) => {
-  const own = sender.url?.startsWith(chrome.runtime.getURL(""));
+ext.runtime.onMessage.addListener((message, sender, reply) => {
+  const own = sender.url?.startsWith(ext.runtime.getURL(""));
   const handler = handlers[message?.type] ?? (own ? privateHandlers[message?.type] : undefined);
   if (!handler) return false;
-  Promise.resolve(handler(message)).then((value) => reply(value ?? null), () => reply(null));
+  (async () => {
+    try {
+      const value = await handler(message);
+      reply(value ?? null);
+    } catch {
+      reply(null);
+    }
+  })();
   return true;
 });
 
-chrome.runtime.onInstalled.addListener(({ reason }) => {
-  if (reason === "install") void chrome.runtime.openOptionsPage();
+ext.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason === "install") void ext.runtime.openOptionsPage();
 });
-chrome.runtime.onStartup.addListener(() => void inTurn(flush).then(refresh));
-void chrome.alarms.get("tick").then((alarm) => alarm ?? chrome.alarms.create("tick", { periodInMinutes: 5 }));
-chrome.alarms.onAlarm.addListener(async () => {
+ext.runtime.onStartup.addListener(() => {
+  void (async () => {
+    await inTurn(flush);
+    await refresh();
+  })();
+});
+void (async () => {
+  const existing = await ext.alarms.get("tick");
+  if (!existing) ext.alarms.create("tick", { periodInMinutes: 5 });
+})();
+ext.alarms.onAlarm.addListener(async () => {
   const waiting = (await read("queue", [])).length > 0;
   if (waiting) await inTurn(flush);
   const at = await read("refreshedAt", 0);

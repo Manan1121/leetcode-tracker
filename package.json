@@ -12,7 +12,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "pack:extension": "cd extension && zip -FSr ../leetcode-tracker-extension.zip . -x '*.DS_Store'"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.1",

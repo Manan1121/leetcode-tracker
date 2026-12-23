@@ -79,6 +79,8 @@ yarn-error.log*
 
 # Archives
 *.tgz
+*.xpi
+leetcode-tracker-extension.zip
 
 # Testing
 coverage/

@@ -11,7 +11,7 @@ const STEPS = [
   },
   {
     title: "It appears here",
-    body: "Accepted solves are imported and scheduled. The Chrome extension also asks how each one went, right on the LeetCode page.",
+    body: "Accepted solves are imported and scheduled. The browser extension also asks how each one went, right on the LeetCode page.",
   },
   {
     title: "Get today's plan",

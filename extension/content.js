@@ -1,13 +1,13 @@
 // Turns what page.js sees into logged solves, times the work, and shows the card.
 (() => {
-  const { verdict, slugFromPath, newTimer, resumeTimer, tick, minutesOf, plural } = LCT;
+  const { ext, verdict, slugFromPath, newTimer, resumeTimer, tick, minutesOf, plural } = LCT;
   const SAVE_EVERY_MS = 10_000;
   const MAX_CODE = 50_000;
 
   /** Null when the extension was updated or removed while this page was open. */
   const ask = async (message) => {
     try {
-      return await chrome.runtime.sendMessage(message);
+      return await ext.runtime.sendMessage(message);
     } catch {
       return null;
     }

@@ -1,9 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import vm from "node:vm";
+import { describe, expect, it, vi } from "vitest";
 import "../extension/lib.js";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a classic script, so it has no types
 const LCT = (globalThis as any).LCT;
 const TOKEN = "lct_" + "a".repeat(43);
+const EXT_DIR = resolve(__dirname, "../extension");
 
 describe("verdict", () => {
   it("waits until judging is finished", () => {
@@ -70,4 +74,116 @@ it("finds the problem in problem and contest addresses", () => {
 it("keeps a solve only when trying again could help", () => {
   expect([401, 429, 500, 503].every(LCT.shouldRetry)).toBe(true);
   expect([400, 404, 413].some(LCT.shouldRetry)).toBe(false);
+});
+
+describe("Firefox, Zen Browser, and Chromium compatibility", () => {
+  it("identifies Zen, Firefox, and Chromium browsers with or without userAgentData", () => {
+    expect(
+      LCT.browserName({
+        userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0 Zen/1.7b",
+      })
+    ).toBe("Zen Browser on macOS");
+
+    expect(
+      LCT.browserName({
+        userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0",
+      })
+    ).toBe("Firefox on macOS");
+
+    expect(
+      LCT.browserName({
+        userAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0",
+      })
+    ).toBe("Firefox on Linux");
+
+    expect(
+      LCT.browserName({
+        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+        userAgentData: { brands: [{ brand: "Brave" }], platform: "Windows" },
+      })
+    ).toBe("Brave on Windows");
+  });
+
+  it("declares valid cross-browser Manifest V3 fields and existing asset files", () => {
+    const manifest = JSON.parse(readFileSync(resolve(EXT_DIR, "manifest.json"), "utf8"));
+    expect(manifest.manifest_version).toBe(3);
+    expect(manifest.browser_specific_settings?.gecko?.id).toBeTruthy();
+    expect(Number.parseFloat(manifest.browser_specific_settings.gecko.strict_min_version)).toBeGreaterThanOrEqual(128);
+    expect(manifest.background.service_worker).toBe("background.js");
+    expect(manifest.background.scripts).toEqual(["lib.js", "background.js"]);
+
+    const files = [
+      manifest.action.default_popup,
+      manifest.options_ui.page,
+      manifest.background.service_worker,
+      ...manifest.background.scripts,
+      ...Object.values(manifest.icons as Record<string, string>),
+      ...manifest.content_scripts.flatMap((c: { js: string[] }) => c.js),
+    ];
+    for (const rel of new Set(files)) {
+      expect(existsSync(resolve(EXT_DIR, rel as string)), String(rel)).toBe(true);
+    }
+  });
+
+  it("boots background.js cleanly in a Firefox/Zen event page without importScripts or setAccessLevel", async () => {
+    let onMessageListener: ((msg: unknown, sender: { url?: string }, reply: (v: unknown) => void) => boolean) | undefined;
+    const fakeBrowser = {
+      storage: {
+        local: {
+          // Intentionally omit setAccessLevel to simulate older Gecko builds
+          get: vi.fn(async () => ({})),
+          set: vi.fn(async () => {}),
+          remove: vi.fn(async () => {}),
+        },
+      },
+      action: {
+        setBadgeBackgroundColor: vi.fn(async () => {}),
+        setBadgeTextColor: vi.fn(async () => {}),
+        setBadgeText: vi.fn(async () => {}),
+      },
+      runtime: {
+        getURL: (p: string) => `moz-extension://1234-5678/${p}`,
+        openOptionsPage: vi.fn(),
+        onMessage: {
+          addListener: vi.fn((fn) => {
+            onMessageListener = fn;
+          }),
+        },
+        onInstalled: { addListener: vi.fn() },
+        onStartup: { addListener: vi.fn() },
+      },
+      alarms: {
+        get: vi.fn(async () => null),
+        create: vi.fn(),
+        onAlarm: { addListener: vi.fn() },
+      },
+    };
+
+    const sandbox: Record<string, unknown> = {
+      browser: fakeBrowser,
+      // importScripts is undefined in Firefox background event pages
+      importScripts: undefined,
+      fetch: vi.fn(),
+      AbortSignal,
+      Map,
+      Promise,
+      Date,
+    };
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(readFileSync(resolve(EXT_DIR, "lib.js"), "utf8"), sandbox);
+    vm.runInContext(readFileSync(resolve(EXT_DIR, "background.js"), "utf8"), sandbox);
+
+    expect(onMessageListener).toBeTypeOf("function");
+
+    const response = await new Promise((resolveReply) => {
+      const handled = onMessageListener!(
+        { type: "state" },
+        { url: "moz-extension://1234-5678/options.html" },
+        resolveReply
+      );
+      expect(handled).toBe(true);
+    });
+    expect(response).toEqual({ connection: null, waiting: 0 });
+  });
 });

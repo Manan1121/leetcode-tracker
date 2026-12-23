@@ -1,11 +1,15 @@
 const $ = (id) => document.getElementById(id);
-const ask = (message) => chrome.runtime.sendMessage(message);
+const { ext } = LCT;
+const ask = (message) => ext.runtime.sendMessage(message);
 const KIND = { recall: "Quick recall", resolve: "Solve again", new: "New problem" };
 
 const link = (text, href, primary) =>
   Object.assign(document.createElement("a"), { textContent: text, href, target: "_blank", className: primary ? "button primary" : "button" });
-const settingsButton = (text, primary) =>
-  Object.assign(document.createElement("button"), { textContent: text, className: primary ? "primary" : "", onclick: () => chrome.runtime.openOptionsPage() });
+const settingsButton = (text, primary) => {
+  const btn = Object.assign(document.createElement("button"), { type: "button", textContent: text, className: primary ? "primary" : "" });
+  btn.addEventListener("click", () => ext.runtime.openOptionsPage());
+  return btn;
+};
 
 function item({ kind, slug, title, minutes }, origin) {
   // Recalls happen in the tracker; everything else is solved on LeetCode.

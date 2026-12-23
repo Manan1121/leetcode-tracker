@@ -73,10 +73,18 @@ All days are calendar days in the time zone set in Settings.
 
 ## Browser extension
 
-The `extension` folder is a Chrome, Edge or Brave extension. It needs no build step.
+The `extension` folder works in **Zen Browser, Firefox, Chrome, Edge and Brave** from a single Manifest V3 configuration, with no build step.
 
-1. Open `chrome://extensions`, turn on Developer mode, choose Load unpacked and select the `extension` folder.
-2. In the tracker, open Settings, find Browser extension and create a connection code.
+**Zen Browser / Firefox (quick load):**
+1. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and choose `extension/manifest.json`.
+2. In the tracker, open Settings → **Browser extension** and create a connection code.
+3. Click the extension icon (or open its Preferences), paste the code, and allow access to your tracker's address.
+4. Reload any LeetCode tabs that were already open.
+*(Temporary add-ons unload when Zen/Firefox quits. For a permanent install across restarts, run `npm run pack:extension` to create `leetcode-tracker-extension.zip` with `manifest.json` at the root, sign it for free as "On your own / self-distributed" on [addons.mozilla.org](https://addons.mozilla.org/developers/), and install the signed `.xpi` via `about:addons`.)*
+
+**Chrome / Edge / Brave:**
+1. Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, and select the `extension` folder.
+2. In the tracker, open Settings → **Browser extension** and create a connection code.
 3. Paste the code on the page the extension opened, and allow access to your tracker's address.
 4. Reload any LeetCode tabs that were already open.
 

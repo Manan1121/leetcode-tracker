@@ -108,12 +108,24 @@ export function ExtensionSection({ connections }: { connections: Connection[] })
       )}
       <details className="text-sm">
         <summary className="w-fit cursor-pointer font-semibold">How to install it</summary>
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
-          <li>Open chrome://extensions in Chrome, Edge or Brave.</li>
-          <li>Turn on Developer mode.</li>
-          <li>Choose Load unpacked, and select the “extension” folder inside the tracker’s project folder.</li>
-          <li>Paste a connection code on the page that opens.</li>
-        </ol>
+        <div className="mt-2 space-y-3 text-muted-foreground">
+          <div>
+            <p className="font-medium text-foreground">Zen Browser or Firefox</p>
+            <ol className="mt-1 list-decimal space-y-1 pl-5">
+              <li>Open <code className="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs">about:debugging#/runtime/this-firefox</code> in the address bar.</li>
+              <li>Choose <strong className="font-medium text-foreground">Load Temporary Add-on…</strong> and select <code className="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs">extension/manifest.json</code> inside this project.</li>
+              <li>Open the extension’s preferences (or click its toolbar icon → Connect) and paste a connection code.</li>
+            </ol>
+          </div>
+          <div>
+            <p className="font-medium text-foreground">Chrome, Edge or Brave</p>
+            <ol className="mt-1 list-decimal space-y-1 pl-5">
+              <li>Open <code className="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs">chrome://extensions</code> and turn on Developer mode.</li>
+              <li>Choose <strong className="font-medium text-foreground">Load unpacked</strong> and select the <code className="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs">extension</code> folder.</li>
+              <li>Paste a connection code on the page that opens.</li>
+            </ol>
+          </div>
+        </div>
       </details>
     </Section>
   );

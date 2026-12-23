@@ -1,6 +1,7 @@
 // Pure logic shared by the extension's parts, and tested in tests/extension.test.ts.
 // A classic script, because content scripts can't be modules.
 (() => {
+  const ext = globalThis.browser ?? globalThis.chrome;
   const ACCEPTED = 10;
   // Wrong answer, memory, output, time, runtime. Not compile errors or LeetCode's own failures.
   const FAILED = [11, 12, 13, 14, 15];
@@ -64,5 +65,29 @@
 
   const plural = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
 
-  globalThis.LCT = { verdict, slugFromPath, newTimer, resumeTimer, tick, minutesOf, parseCode, permissionFor, shouldRetry, plural };
+  /** Identifies the browser and OS across Firefox/Zen and Chromium browsers. */
+  function browserName(nav = globalThis.navigator) {
+    const ua = nav?.userAgent ?? "";
+    const brands = nav?.userAgentData?.brands?.map((b) => b.brand) ?? [];
+    let browser = ["Brave", "Microsoft Edge", "Opera", "Google Chrome"].find((name) => brands.includes(name));
+    if (!browser) {
+      if (/\bZen\//i.test(ua) || /\bZenBrowser\b/i.test(ua)) browser = "Zen Browser";
+      else if (/\bFirefox\//i.test(ua)) browser = "Firefox";
+      else if (/\bEdg\//i.test(ua)) browser = "Microsoft Edge";
+      else if (/\bOPR\//i.test(ua)) browser = "Opera";
+      else if (/\bChrome\//i.test(ua)) browser = "Google Chrome";
+      else if (/\bSafari\//i.test(ua)) browser = "Safari";
+      else browser = brands.length > 0 ? "Chromium" : "Browser";
+    }
+    let os = nav?.userAgentData?.platform || "";
+    if (!os) {
+      if (/Mac OS X|Macintosh/i.test(ua)) os = "macOS";
+      else if (/Windows/i.test(ua)) os = "Windows";
+      else if (/Linux/i.test(ua)) os = "Linux";
+      else os = "this computer";
+    }
+    return `${browser} on ${os}`;
+  }
+
+  globalThis.LCT = { ext, verdict, slugFromPath, newTimer, resumeTimer, tick, minutesOf, parseCode, permissionFor, shouldRetry, plural, browserName };
 })();

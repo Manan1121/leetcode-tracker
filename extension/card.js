@@ -46,8 +46,11 @@
     :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
   `;
 
+  // Use addEventListener rather than assigning onclick properties so Firefox Xray wrappers never drop handlers.
   const el = (tag, props = {}, ...children) => {
-    const node = Object.assign(document.createElement(tag), props);
+    const { onClick, ...rest } = props;
+    const node = Object.assign(document.createElement(tag), rest);
+    if (onClick) node.addEventListener("click", onClick);
     node.append(...children.filter(Boolean));
     return node;
   };
@@ -65,7 +68,7 @@
   function build() {
     const text = el("div", { className: "text" });
     text.setAttribute("role", "status");
-    const closeButton = el("button", { className: "close", type: "button", textContent: "×", onclick: close });
+    const closeButton = el("button", { className: "close", type: "button", textContent: "×", onClick: close });
     closeButton.dataset.key = "close";
     const card = el("div", { className: "card" }, el("div", { className: "top" }, text, closeButton), el("div", { className: "rest" }));
     card.setAttribute("role", "region");
@@ -111,7 +114,7 @@
       for (const [grade, name] of GRADES) {
         const button = el(
           "button",
-          { className: `grade g${grade}`, type: "button", onclick: () => view.busy || view.onGrade(grade) },
+          { className: `grade g${grade}`, type: "button", onClick: () => view.busy || view.onGrade(grade) },
           name,
           view.intervals && el("small", { textContent: `in ${after(view.intervals[grade])}` })
         );
@@ -123,7 +126,7 @@
         grades.append(button);
       }
     }
-    const link = view.link && el("button", { className: "link", type: "button", textContent: view.link.text, onclick: view.link.onClick });
+    const link = view.link && el("button", { className: "link", type: "button", textContent: view.link.text, onClick: view.link.onClick });
     if (link) link.dataset.key = "link";
 
     card.querySelector(".rest").replaceChildren(...[grades, link].filter(Boolean));
