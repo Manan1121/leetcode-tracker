@@ -14,26 +14,42 @@ export const toEvents = (reviews: Pick<Review, "reviewedAt" | "grade">[], timezo
     .sort((a, b) => a.reviewedAt.getTime() - b.reviewedAt.getTime())
     .map((r) => ({ day: dayKey(r.reviewedAt, timezone), grade: r.grade as Grade }));
 
-/** Rebuild a problem's memory from its full history. The only place memory state is written. */
-export async function recompute(tx: Tx, submissionId: string, user: Scheduling) {
-  const reviews = await tx.review.findMany({ where: { submissionId }, orderBy: { reviewedAt: "asc" } });
-  const memory = replay(toEvents(reviews, user.timezone), user.desiredRetention);
+const RECOMPUTE_BATCH = 100;
+
+export function submissionMemoryData(
+  reviews: Pick<Review, "reviewedAt" | "grade" | "kind">[],
+  user: Pick<User, "timezone" | "desiredRetention">
+) {
+  const ordered = [...reviews].sort((a, b) => a.reviewedAt.getTime() - b.reviewedAt.getTime());
+  const memory = replay(toEvents(ordered, user.timezone), user.desiredRetention);
   if (!memory) return null;
-  const coded = reviews.filter((r) => r.kind !== "recall");
-  await tx.submission.update({
-    where: { id: submissionId },
+  const coded = ordered.filter((r) => r.kind !== "recall");
+  return {
+    memory,
     data: {
       stability: memory.stability,
       memoryDifficulty: memory.difficulty,
       lapses: memory.lapses,
       interval: memory.interval,
       nextReviewDate: keyToDate(memory.dueDay),
-      lastReviewedAt: reviews[reviews.length - 1].reviewedAt,
-      reviewCount: reviews.length - 1,
+      lastReviewedAt: ordered[ordered.length - 1].reviewedAt,
+      reviewCount: ordered.length - 1,
       ...(coded.length > 0 ? { solvedAt: coded[coded.length - 1].reviewedAt } : {}),
     },
+  };
+}
+
+/** Rebuild a problem's memory from its full history. The only place memory state is written. */
+export async function recompute(tx: Tx, submissionId: string, user: Scheduling) {
+  const reviews = await tx.review.findMany({
+    where: { submissionId },
+    select: { reviewedAt: true, grade: true, kind: true },
+    orderBy: { reviewedAt: "asc" },
   });
-  return memory;
+  const computed = submissionMemoryData(reviews, user);
+  if (!computed) return null;
+  await tx.submission.update({ where: { id: submissionId }, data: computed.data });
+  return computed.memory;
 }
 
 /** Legacy ratings were 1 (forgot) to 5 (perfect). */
@@ -75,8 +91,21 @@ export async function ensureMemory(user: Scheduling) {
 /** Reschedule everything, after a change of target recall or time zone. */
 export async function recomputeAll(user: Scheduling) {
   await ensureMemory(user);
-  const all = await prisma.submission.findMany({ where: { userId: user.id }, select: { id: true } });
-  for (const { id } of all) await prisma.$transaction((tx) => recompute(tx, id, user));
+  const all = await prisma.submission.findMany({
+    where: { userId: user.id },
+    select: {
+      id: true,
+      reviews: { select: { reviewedAt: true, grade: true, kind: true }, orderBy: { reviewedAt: "asc" } },
+    },
+  });
+  const updates = all.flatMap(({ id, reviews }) => {
+    const computed = submissionMemoryData(reviews, user);
+    return computed ? [{ id, data: computed.data }] : [];
+  });
+  for (let i = 0; i < updates.length; i += RECOMPUTE_BATCH) {
+    const batch = updates.slice(i, i + RECOMPUTE_BATCH);
+    await prisma.$transaction(batch.map(({ id, data }) => prisma.submission.update({ where: { id }, data })));
+  }
 }
 
 export async function ownSubmission(userId: string, id: string) {

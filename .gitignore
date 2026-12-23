@@ -72,9 +72,13 @@ yarn-error.log*
 # IDE
 .vscode/
 .idea/
+.claude/
 *.swp
 *.swo
 .DS_Store
+
+# Archives
+*.tgz
 
 # Testing
 coverage/

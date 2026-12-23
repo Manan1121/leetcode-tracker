@@ -27,7 +27,7 @@ export function failure(error: unknown, request: Request) {
 export function publicRoute<S extends z.ZodType>(schema: S, name: string, max: number, handler: (input: z.output<S>) => Promise<unknown>) {
   return async (request: Request) => {
     try {
-      if (!rateLimit(`${name}:${getRateLimitIdentifier(request)}`, max)) throw new ApiError(429, "Too many tries. Wait 15 minutes, then try again.");
+      if (!(await rateLimit(`${name}:${getRateLimitIdentifier(request)}`, max))) throw new ApiError(429, "Too many tries. Wait 15 minutes, then try again.");
       const input = schema.parse(await request.json().catch(() => ({})));
       return NextResponse.json((await handler(input)) ?? { ok: true });
     } catch (error) {

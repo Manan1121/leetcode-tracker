@@ -9,17 +9,33 @@ import { ensureMemory } from "./memory";
 
 const NEW_PICKS = 8;
 
-export type TrackedSubmission = Submission & { problem: Problem; reviews: Review[] };
+export type TrackedReview = Pick<Review, "id" | "reviewedAt" | "kind" | "grade" | "timeSpent" | "confirmed" | "mistakes">;
+export type TrackedSubmission = Pick<Submission, "id" | "stability" | "lastReviewedAt" | "solvedAt" | "nextReviewDate"> & {
+  problem: Problem;
+  reviews: TrackedReview[];
+};
 
 export async function loadTracked(user: User): Promise<TrackedSubmission[]> {
   await ensureMemory(user);
+  // Omit solution, notes, review code and undo snapshots so routine reads stay light.
   return prisma.submission.findMany({
     where: { userId: user.id },
-    include: { problem: true, reviews: { orderBy: { reviewedAt: "asc" } } },
+    select: {
+      id: true,
+      stability: true,
+      lastReviewedAt: true,
+      solvedAt: true,
+      nextReviewDate: true,
+      problem: true,
+      reviews: {
+        select: { id: true, reviewedAt: true, kind: true, grade: true, timeSpent: true, confirmed: true, mistakes: true },
+        orderBy: { reviewedAt: "asc" },
+      },
+    },
   });
 }
 
-export const toTracked = (s: TrackedSubmission, timezone: string): TrackedProblem => ({
+export const toTracked = (s: Pick<TrackedSubmission, "problem" | "stability" | "lastReviewedAt" | "solvedAt">, timezone: string): TrackedProblem => ({
   slug: s.problem.titleSlug,
   pattern: patternOf(s.problem.titleSlug, s.problem.topics),
   stability: s.stability ?? 1,
@@ -27,7 +43,7 @@ export const toTracked = (s: TrackedSubmission, timezone: string): TrackedProble
 });
 
 /** Minutes a review took, or a fair guess when it wasn't timed. */
-export const minutesOf = (review: Review, difficulty: number) =>
+export const minutesOf = (review: Pick<Review, "timeSpent" | "kind">, difficulty: number) =>
   review.timeSpent ?? (review.kind === "recall" ? RECALL_MINUTES : SOLVE_MINUTES[difficulty] ?? 22);
 
 /** Consecutive active days, still alive if today hasn't been started yet. */
@@ -129,6 +145,13 @@ export async function getToday(user: User, extraMinutes = 0): Promise<TodayData>
     };
   });
 
+  const dueByDay = new Map<DayKey, number>();
+  for (const s of rows) {
+    if (!s.nextReviewDate) continue;
+    const key = dateToKey(s.nextReviewDate);
+    dueByDay.set(key, (dueByDay.get(key) ?? 0) + 1);
+  }
+
   return {
     today,
     phase,
@@ -150,7 +173,7 @@ export async function getToday(user: User, extraMinutes = 0): Promise<TodayData>
     tracked: rows.length,
     upcoming: Array.from({ length: Math.max(14, Math.min(daysLeft ?? 0, 180)) }, (_, i) => {
       const day = addDays(today, i + 1);
-      return { day, count: rows.filter((s) => s.nextReviewDate && dateToKey(s.nextReviewDate) === day).length };
+      return { day, count: dueByDay.get(day) ?? 0 };
     }),
   };
 }

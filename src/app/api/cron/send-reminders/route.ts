@@ -7,6 +7,7 @@ import { prisma } from "@/server/db";
 import { syncLeetCode } from "@/server/sync";
 
 export const maxDuration = 60;
+const CONCURRENCY = 5;
 
 async function run(request: Request) {
   const production = process.env.NODE_ENV === "production";
@@ -27,15 +28,19 @@ async function run(request: Request) {
     }
   };
 
-  const users = await prisma.user.findMany();
-  for (const user of users) {
+  const processUser = async (user: User) => {
     counts.users++;
 
     if (user.leetcodeUsername) {
-      await attempt(user, "sync", async () => {
-        await syncLeetCode(user);
-        counts.synced++;
-      }, "syncFailed");
+      await attempt(
+        user,
+        "sync",
+        async () => {
+          await syncLeetCode(user);
+          counts.synced++;
+        },
+        "syncFailed"
+      );
     }
 
     const now = new Date();
@@ -61,7 +66,22 @@ async function run(request: Request) {
         await prisma.user.update({ where: { id: user.id }, data: { lastWeeklyOn: today } });
       });
     }
-  }
+  };
+
+  const users = await prisma.user.findMany({
+    where: {
+      OR: [{ emailNotifications: true }, { weeklySummary: true }, { leetcodeUsername: { not: null } }],
+    },
+  });
+
+  let next = 0;
+  const workers = Array.from({ length: Math.min(CONCURRENCY, users.length) }, async () => {
+    while (next < users.length) {
+      const user = users[next++];
+      await processUser(user);
+    }
+  });
+  await Promise.allSettled(workers);
 
   return NextResponse.json(counts);
 }

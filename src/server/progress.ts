@@ -28,7 +28,14 @@ export async function getProgress(user: User) {
     s.reviews.map((r) => ({ day: dayKey(r.reviewedAt, user.timezone), kind: r.kind, grade: r.grade, confirmed: r.confirmed, mistakes: r.mistakes }))
   );
   const days = events.map((e) => e.day);
-  const due = rows.flatMap((s) => (s.nextReviewDate ? [dateToKey(s.nextReviewDate)] : []));
+  const dueByDay = new Map<string, number>();
+  let dueTodayOrEarlier = 0;
+  for (const s of rows) {
+    if (!s.nextReviewDate) continue;
+    const key = dateToKey(s.nextReviewDate);
+    if (key <= today) dueTodayOrEarlier++;
+    else dueByDay.set(key, (dueByDay.get(key) ?? 0) + 1);
+  }
 
   return {
     today,
@@ -39,7 +46,7 @@ export async function getProgress(user: User) {
     // Today's bar includes anything overdue.
     upcoming: Array.from({ length: UPCOMING_DAYS }, (_, i) => {
       const day = addDays(today, i);
-      return { day, count: due.filter((d) => (i === 0 ? d <= day : d === day)).length };
+      return { day, count: i === 0 ? dueTodayOrEarlier : (dueByDay.get(day) ?? 0) };
     }),
     weeks: heatmapWeeks(days, today),
     streak: streak(new Set(days), today),

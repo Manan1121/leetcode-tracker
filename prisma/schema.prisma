@@ -219,3 +219,11 @@ model MockSession {
 
   @@index([userId, startedAt])
 }
+
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}
