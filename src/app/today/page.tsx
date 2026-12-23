@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Flame } from "lucide-react";
 import { FirstSteps } from "@/components/today/first-steps";
 import { PlanList } from "@/components/today/plan-list";
 import { RateSynced } from "@/components/today/rate-synced";
@@ -8,39 +9,85 @@ import { SyncOnOpen } from "@/components/today/sync-on-open";
 import { Button } from "@/components/ui/button";
 import { plural } from "@/lib/client";
 import { formatDay } from "@/lib/core/dates";
-import { EXTRA_MINUTES, parseExtra } from "@/lib/core/plan";
+import { EXTRA_MINUTES, parseExtra, type Phase } from "@/lib/core/plan";
 import { requireUser } from "@/server/session";
 import { isStale } from "@/server/sync";
 import { getToday } from "@/server/today";
 
 export const metadata: Metadata = { title: "Today" };
 
+const PHASE_LABEL: Record<Phase, string> = {
+  learn: "Learning phase",
+  consolidate: "Consolidation phase",
+  taper: "Final-week taper",
+};
+
 export default async function TodayPage({ searchParams }: { searchParams: Promise<{ extra?: string }> }) {
   const user = await requireUser();
   const extra = parseExtra((await searchParams).extra);
+  const budget = user.dailyMinutes + extra * EXTRA_MINUTES;
   const data = await getToday(user, extra * EXTRA_MINUTES);
   const planned = data.items.reduce((sum, item) => sum + item.minutes, 0);
   const firstRun = data.tracked === 0 && !user.leetcodeUsername;
 
+  const totalBar = Math.max(budget, data.spentMinutes + planned, 1);
+  const donePct = Math.min(100, (data.spentMinutes / totalBar) * 100);
+  const planPct = Math.min(100 - donePct, (planned / totalBar) * 100);
+
   return (
     <div className="space-y-10">
-      <SyncOnOpen stale={isStale(user)} />
-      <header className="space-y-2">
+      <header className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <span>{formatDay(data.today, { weekday: "long", month: "long", day: "numeric" })}</span>
+          {data.interviewDate && (
+            <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
+              {PHASE_LABEL[data.phase]}
+            </span>
+          )}
+          {data.streak > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-brand-wash px-2 py-0.5 text-xs font-semibold text-foreground">
+              <Flame aria-hidden className="size-3.5 text-brand" /> {plural(data.streak, "day")} streak
+            </span>
+          )}
+          <SyncOnOpen stale={isStale(user)} />
+        </div>
+
         <h1>
           {data.items.length > 0
-            ? `${plural(planned, "minute")} to do today`
+            ? `${plural(planned, "minute")} left in today's plan`
             : data.done.length > 0
               ? "Today's plan is done"
               : "Nothing to do today"}
         </h1>
-        <p className="text-muted-foreground">
-          {formatDay(data.today, { weekday: "long", month: "long", day: "numeric" })}.
-          {data.spentMinutes > 0 && ` ${plural(data.spentMinutes, "minute")} done so far.`}
-          {data.streak > 1 && ` ${data.streak} days in a row.`}
-        </p>
+
+        {(data.spentMinutes > 0 || planned > 0) && (
+          <div className="max-w-xl space-y-1.5">
+            <div className="flex justify-between text-xs tabular-nums text-muted-foreground">
+              <span>{data.spentMinutes} min done today</span>
+              <span>{budget} min daily target</span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label="Daily study budget"
+              aria-valuemin={0}
+              aria-valuemax={budget}
+              aria-valuenow={Math.min(budget, data.spentMinutes)}
+              className="flex h-2 overflow-hidden rounded-full bg-muted"
+            >
+              {donePct > 0 && <span className="bg-solid-fill transition-[width] duration-300" style={{ width: `${donePct}%` }} />}
+              {planPct > 0 && <span className="bg-brand/60 transition-[width] duration-300" style={{ width: `${planPct}%` }} />}
+            </div>
+          </div>
+        )}
       </header>
 
-      <Runway today={data.today} interviewDate={data.interviewDate} daysLeft={data.daysLeft} upcoming={data.upcoming} dueToday={data.items.filter((i) => i.kind !== "new").length + data.deferred} />
+      <Runway
+        today={data.today}
+        interviewDate={data.interviewDate}
+        daysLeft={data.daysLeft}
+        upcoming={data.upcoming}
+        dueToday={data.items.filter((i) => i.kind !== "new").length + data.deferred}
+      />
 
       {firstRun && <FirstSteps hasDate={!!user.interviewDate} dailyMinutes={user.dailyMinutes} />}
       {data.toRate.length > 0 && <RateSynced solves={data.toRate} today={data.today} />}

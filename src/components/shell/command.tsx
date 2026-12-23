@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Difficulty } from "@/components/shared/difficulty";
 import { api, errorText, plural } from "@/lib/client";
+import { CATALOG } from "@/lib/core/patterns";
 import { LogSolveDialog, type LogTarget } from "./log-solve";
 
 interface Commands {
@@ -36,6 +37,20 @@ const PAGES = [
   { href: "/mock", label: "Mock interview", icon: Timer },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
+
+/** Instant 0ms search over the built-in 150-problem interview catalog while LeetCode's API loads. */
+function searchLocalCatalog(query: string): Result[] {
+  const lower = query.toLowerCase();
+  return CATALOG.filter(
+    (p) => String(p.id).startsWith(lower) || p.title.toLowerCase().includes(lower) || p.slug.includes(lower)
+  )
+    .sort((a, b) => {
+      const rank = (p: typeof a) => (String(p.id) === lower ? 0 : p.title.toLowerCase().startsWith(lower) ? 1 : 2);
+      return rank(a) - rank(b) || a.id - b.id;
+    })
+    .slice(0, 8)
+    .map((p) => ({ id: p.id, slug: p.slug, title: p.title, difficulty: p.difficulty, paidOnly: p.paidOnly, tracked: false }));
+}
 
 export async function runSync(refresh: () => void) {
   try {
@@ -86,12 +101,21 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
       } catch (error) {
         if (live) setFound({ q, results: [], error: errorText(error) });
       }
-    }, 250);
+    }, 220);
     return () => {
       live = false;
       clearTimeout(timer);
     };
   }, [q, open]);
+
+  const localResults = useMemo(() => (q ? searchLocalCatalog(q) : []), [q]);
+  const hasRemote = found?.q === q;
+  const shownResults = useMemo(() => {
+    if (!q) return [];
+    if (!hasRemote) return localResults;
+    if (found.results.length > 0) return found.results;
+    return found.error ? localResults : [];
+  }, [q, hasRemote, found, localResults]);
 
   const go = (action: () => void) => {
     setOpen(false);
@@ -99,7 +123,7 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
   };
   const row = "flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 data-[selected=true]:bg-accent";
   const pages = PAGES.filter((p) => p.label.toLowerCase().includes(q.toLowerCase()));
-  const waiting = q !== "" && found?.q !== q;
+  const waiting = q !== "" && !hasRemote;
 
   return (
     <Context.Provider value={value}>
@@ -110,13 +134,13 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
             <Command.Input
               value={text}
               onValueChange={setText}
-              placeholder="Problem name or number, or a page"
+              placeholder="Problem name or number, or a page…"
               className="h-14 w-full border-b bg-transparent px-5 text-base outline-none placeholder:text-muted-foreground"
             />
             <Command.List className="max-h-[60vh] overflow-y-auto p-2 sm:max-h-96">
-              {(found?.results.length ?? 0) > 0 && q !== "" && (
+              {shownResults.length > 0 && q !== "" && (
                 <Command.Group heading="Problems" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-sm [&_[cmdk-group-heading]]:text-muted-foreground">
-                  {found!.results.map((r) => (
+                  {shownResults.map((r) => (
                     <Command.Item
                       key={r.slug}
                       value={r.slug}
@@ -136,9 +160,9 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
                   ))}
                 </Command.Group>
               )}
-              {waiting && <p className="px-3 py-3 text-sm text-muted-foreground" role="status">Searching LeetCode</p>}
-              {!waiting && q !== "" && found?.results.length === 0 && pages.length === 0 && (
-                <p className="px-3 py-3 text-sm text-muted-foreground">{found.error ?? `No LeetCode problem matches "${q}". Try its number.`}</p>
+              {waiting && shownResults.length === 0 && <p className="px-3 py-3 text-sm text-muted-foreground" role="status">Searching LeetCode…</p>}
+              {!waiting && q !== "" && shownResults.length === 0 && pages.length === 0 && (
+                <p className="px-3 py-3 text-sm text-muted-foreground">{found?.error ?? `No LeetCode problem matches "${q}". Try its number.`}</p>
               )}
               {pages.length > 0 && (
                 <Command.Group heading="Go to" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-sm [&_[cmdk-group-heading]]:text-muted-foreground">

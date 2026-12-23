@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { NextProblems } from "@/components/patterns/next-problems";
+import { PatternProblems } from "@/components/patterns/pattern-problems";
 import { CodeBlock } from "@/components/shared/code-block";
-import { Difficulty } from "@/components/shared/difficulty";
-import { RecallBar, StatusChip } from "@/components/shared/memory-status";
+import { SolidPips, StatusChip } from "@/components/shared/memory-status";
 import { Button } from "@/components/ui/button";
 import { GUIDES } from "@/data/pattern-guides";
-import { PATTERNS } from "@/lib/core/patterns";
+import { formatDay } from "@/lib/core/dates";
+import { PATTERNS, SOLID_COUNT } from "@/lib/core/patterns";
 import { getPattern } from "@/server/patterns";
 import { requireUser } from "@/server/session";
 
@@ -26,69 +26,70 @@ export default async function PatternPage({ params }: Props) {
   const pattern = await find(params);
   if (!pattern) notFound();
   const guide = GUIDES[pattern.id];
-  const { readiness, problems, next } = await getPattern(user, pattern.id);
+  const { today, interviewDate, readiness, prerequisites, allProblems } = await getPattern(user, pattern.id);
+  const when = interviewDate ? `on ${formatDay(interviewDate)}` : "today";
 
   return (
     <div className="space-y-10">
       <header className="space-y-4">
         <Link href="/patterns" className="link inline-block py-1 text-sm">All patterns</Link>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h1>{pattern.name}</h1>
-          <StatusChip status={readiness.status} />
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <h1>{pattern.name}</h1>
+            <StatusChip status={readiness.status} />
+          </div>
+          {readiness.solved > 0 && (
+            <Button asChild variant="outline">
+              <Link href={`/review?pattern=${pattern.id}`}>Review weakest in pattern</Link>
+            </Button>
+          )}
         </div>
-        <p className="max-w-[60ch] text-lg">{guide.idea}</p>
+        <p className="max-w-[65ch] text-lg">{guide.idea}</p>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+          <span className="inline-flex items-center gap-2 text-foreground font-medium">
+            <SolidPips secure={readiness.secure} target={SOLID_COUNT} />
+            {readiness.secure} of {SOLID_COUNT} secure {when}
+          </span>
+          <span>{readiness.catalogSolved} of {readiness.catalogTotal} catalog problems solved</span>
+          {prerequisites.length > 0 && (
+            <span>
+              Builds on{" "}
+              {prerequisites.map((pre, i) => (
+                <span key={pre.id}>
+                  {i > 0 && ", "}
+                  <Link href={`/patterns/${pre.id}`} className="link">{pre.name}</Link>
+                </span>
+              ))}
+            </span>
+          )}
+        </div>
       </header>
 
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0 space-y-10">
-          <section className="space-y-3">
-            <h2>Think of it when</h2>
-            <ul className="max-w-[60ch] list-disc space-y-1.5 pl-5 marker:text-brand">
-              {guide.cues.map((cue) => <li key={cue}>{cue}</li>)}
-            </ul>
-          </section>
-          <section className="space-y-3">
-            <h2>The shape of the code</h2>
-            <CodeBlock code={guide.template} language="python" />
-            <p className="text-sm text-muted-foreground">{guide.cost}</p>
-          </section>
-          <section className="space-y-3">
-            <h2>Where it goes wrong</h2>
-            <ul className="max-w-[60ch] list-disc space-y-1.5 pl-5 marker:text-muted-foreground">
-              {guide.traps.map((trap) => <li key={trap}>{trap}</li>)}
-            </ul>
-          </section>
-        </div>
+      <PatternProblems problems={allProblems} today={today} />
 
-        <aside className="min-w-0 space-y-8">
-          <section className="space-y-3">
-            <h2>Your problems</h2>
-            {problems.length === 0 ? (
-              <p className="text-muted-foreground">None yet. Start with the first one below.</p>
-            ) : (
-              <>
-                <ul className="panel divide-y overflow-hidden">
-                  {problems.map((p) => (
-                    <li key={p.slug}>
-                      <Link href={`/library/${p.slug}`} className="block space-y-1 px-4 py-2.5 hover:bg-muted focus-visible:-outline-offset-2">
-                        <span className="block font-medium">{p.title}</span>
-                        <span className="flex items-center gap-4"><Difficulty level={p.difficulty} /><RecallBar recall={p.recall} /></span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-                <Button asChild variant="outline" className="w-full"><Link href={`/review?pattern=${pattern.id}`}>Review this pattern</Link></Button>
-              </>
-            )}
-          </section>
-          {next.length > 0 && (
-            <section className="space-y-3">
-              <h2>Solve next</h2>
-              <NextProblems problems={next} />
-            </section>
-          )}
-        </aside>
+      <div className="grid gap-8 lg:grid-cols-2">
+        <section className="panel space-y-3 p-5">
+          <h2>Think of it when</h2>
+          <ul className="list-disc space-y-1.5 pl-5 marker:text-brand">
+            {guide.cues.map((cue) => <li key={cue}>{cue}</li>)}
+          </ul>
+        </section>
+
+        <section className="panel space-y-3 p-5">
+          <h2>Where it goes wrong</h2>
+          <ul className="list-disc space-y-1.5 pl-5 marker:text-muted-foreground">
+            {guide.traps.map((trap) => <li key={trap}>{trap}</li>)}
+          </ul>
+        </section>
       </div>
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2>The shape of the code</h2>
+          <p className="text-sm text-muted-foreground">{guide.cost}</p>
+        </div>
+        <CodeBlock code={guide.template} language="python" />
+      </section>
     </div>
   );
 }

@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import { addDays, diffDays, formatDay, type DayKey } from "@/lib/core/dates";
 import { plural } from "@/lib/client";
 import { phaseFor, type Phase } from "@/lib/core/plan";
@@ -15,7 +18,21 @@ const MAX_DAYS = 120;
  * Every day between now and the interview. Bar height is the number of reviews
  * already due that day; shading is what kind of practice the plan calls for.
  */
-export function Runway({ today, interviewDate, daysLeft, upcoming, dueToday }: { today: DayKey; interviewDate: DayKey | null; daysLeft: number | null; upcoming: { day: DayKey; count: number }[]; dueToday: number }) {
+export function Runway({
+  today,
+  interviewDate,
+  daysLeft,
+  upcoming,
+  dueToday,
+}: {
+  today: DayKey;
+  interviewDate: DayKey | null;
+  daysLeft: number | null;
+  upcoming: { day: DayKey; count: number }[];
+  dueToday: number;
+}) {
+  const [activeIdx, setActiveIdx] = useState<number | null>(null);
+
   if (interviewDate === null || daysLeft === null) {
     return (
       <p className="border-l-4 border-brand pl-4">
@@ -36,25 +53,52 @@ export function Runway({ today, interviewDate, daysLeft, upcoming, dueToday }: {
   const phases = (["learn", "consolidate", "taper"] as const)
     .map((phase) => ({ phase, days: days.filter((d) => d.phase === phase) }))
     .filter((p) => p.days.length > 0);
+  const active = activeIdx !== null ? days[activeIdx] : null;
 
   return (
     <section aria-label={`${plural(daysLeft, "day")} until your interview on ${formatDay(interviewDate)}`}>
-      <div className="mb-3 flex items-baseline justify-between gap-4">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2>{plural(daysLeft, "day")} to your interview</h2>
-        <Link href="/settings" className="text-sm text-muted-foreground hover:text-foreground hover:underline">{formatDay(interviewDate, { weekday: "short", month: "short", day: "numeric" })}</Link>
+        {active ? (
+          <p className="text-sm tabular-nums text-foreground" aria-live="polite">
+            <span className="font-semibold">{formatDay(active.day, { weekday: "short", month: "short", day: "numeric" })}</span>
+            {" · "}
+            {plural(active.count, "review")}
+            {" · "}
+            <span className="text-muted-foreground">{PHASES[active.phase].name}</span>
+          </p>
+        ) : (
+          <Link href="/settings" className="text-sm text-muted-foreground hover:text-foreground hover:underline">
+            Interview on {formatDay(interviewDate, { weekday: "short", month: "short", day: "numeric" })}
+          </Link>
+        )}
       </div>
-      <div className="flex items-end" aria-hidden>
+      <div className="flex items-end" onPointerLeave={() => setActiveIdx(null)}>
         <div className="flex h-20 min-w-0 flex-1 items-end gap-px sm:gap-0.5">
           {days.map((d, i) => (
-            <span
+            <button
               key={d.day}
-              title={`${formatDay(d.day, { weekday: "short", month: "short", day: "numeric" })}: ${plural(d.count, "review")}`}
-              className={cn("min-w-0 flex-1 rounded-t-[2px]", d.count > 0 ? PHASES[d.phase].bar : PHASES[d.phase].idle, i === 0 && "outline-2 outline-offset-1 outline-foreground")}
-              style={{ height: `${d.count > 0 ? 18 + (d.count / peak) * 82 : 10}%` }}
-            />
+              type="button"
+              aria-label={`${formatDay(d.day, { weekday: "short", month: "short", day: "numeric" })}: ${plural(d.count, "review")}, ${PHASES[d.phase].name}`}
+              onPointerEnter={() => setActiveIdx(i)}
+              onFocus={() => setActiveIdx(i)}
+              onBlur={() => setActiveIdx((cur) => (cur === i ? null : cur))}
+              onClick={() => setActiveIdx(i)}
+              className="group flex h-full min-w-0 flex-1 items-end focus-visible:outline-none"
+            >
+              <span
+                className={cn(
+                  "w-full rounded-t-[2px] transition-opacity",
+                  d.count > 0 ? PHASES[d.phase].bar : PHASES[d.phase].idle,
+                  i === 0 && "outline-2 outline-offset-1 outline-foreground",
+                  activeIdx === i && "ring-2 ring-foreground"
+                )}
+                style={{ height: `${d.count > 0 ? 18 + (d.count / peak) * 82 : 10}%` }}
+              />
+            </button>
           ))}
         </div>
-        <span className="ml-1 h-24 w-1 shrink-0 rounded-t-sm bg-foreground" />
+        <span aria-hidden className="ml-1 h-24 w-1 shrink-0 rounded-t-sm bg-foreground" />
       </div>
       <div className="flex border-t-2 border-foreground pt-2 text-sm">
         {phases.map(({ phase, days: list }) => (

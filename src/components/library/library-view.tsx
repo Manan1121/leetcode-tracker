@@ -1,6 +1,6 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { DayKey } from "@/lib/core/dates";
 import type { LibraryRow } from "@/server/library";
 import type { StudyListData } from "@/server/lists";
@@ -9,6 +9,7 @@ import { SolvedList } from "./solved-list";
 import { StudyLists } from "./study-lists";
 
 export function LibraryView({ today, rows, lists }: { today: DayKey; rows: LibraryRow[]; lists: StudyListData[] }) {
+  const router = useRouter();
   const view = useSearchParams().get("view") === "lists" ? "lists" : "solved";
 
   return (
@@ -22,7 +23,7 @@ export function LibraryView({ today, rows, lists }: { today: DayKey; rows: Libra
             ["solved", "Solved"],
             ["lists", "Study lists"],
           ]}
-          onChange={(next) => window.history.pushState(null, "", next === "lists" ? "/library?view=lists" : "/library")}
+          onChange={(next) => router.replace(next === "lists" ? "/library?view=lists" : "/library", { scroll: false })}
         />
       </div>
       {view === "lists" ? <StudyLists solved={new Set(rows.map((r) => r.slug))} lists={lists} /> : <SolvedList today={today} rows={rows} />}

@@ -26,6 +26,27 @@ export function StatusChip({ status, className }: { status: MemoryStatus; classN
   );
 }
 
+/** How close a pattern is to the 3 secure problems needed for Solid. */
+export function SolidPips({ secure, target = 3, className }: { secure: number; target?: number; className?: string }) {
+  const filled = Math.min(target, secure);
+  return (
+    <span
+      className={cn("inline-flex items-center gap-1", className)}
+      role="img"
+      aria-label={`${Math.min(secure, target)} of ${target} secure problems for solid`}
+      title={`${secure} secure (${target} needed for solid)`}
+    >
+      {Array.from({ length: target }, (_, i) => (
+        <span
+          key={i}
+          aria-hidden
+          className={cn("size-2 rounded-full", i < filled ? "bg-solid-fill" : "border border-input bg-muted")}
+        />
+      ))}
+    </span>
+  );
+}
+
 /** How likely a problem is to be remembered right now. `recall` is 0-1. */
 export function RecallBar({ recall, className }: { recall: number; className?: string }) {
   const percent = Math.round(recall * 100);

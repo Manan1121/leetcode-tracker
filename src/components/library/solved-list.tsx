@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ExternalLink } from "lucide-react";
 import { Difficulty } from "@/components/shared/difficulty";
 import { RecallBar } from "@/components/shared/memory-status";
 import { useCommands } from "@/components/shell/command";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { plural } from "@/lib/client";
+import { leetcodeUrl, plural } from "@/lib/client";
 import { dueText, type DayKey } from "@/lib/core/dates";
 import { PATTERNS, patternName } from "@/lib/core/patterns";
 import type { LibraryRow } from "@/server/library";
@@ -67,43 +68,43 @@ export function SolvedList({ today, rows }: { today: DayKey; rows: LibraryRow[] 
 
   return (
     <section className="space-y-4">
-      <div className="space-y-3">
-        <Input
-          type="search"
-          value={filters.query}
-          onChange={(e) => set("query")(e.target.value)}
-          aria-label="Search by title or number"
-          placeholder="Search by title or number"
-        />
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Filter label="Pattern" value={filters.pattern} onChange={set("pattern")} options={patternOptions} />
-          <Filter
-            label="Difficulty"
-            value={filters.difficulty}
-            onChange={set("difficulty")}
-            options={[["all", "Any difficulty"], ["1", "Easy"], ["2", "Medium"], ["3", "Hard"]]}
-          />
-          <Filter
-            label="Memory"
-            value={filters.memory}
-            onChange={set("memory")}
-            options={[["all", "Any memory"], ["secure", "Secure"], ["fading", "Fading"]]}
-          />
-          <Filter
-            label="Sort by"
-            value={sort}
-            onChange={(v) => setSort(v as Sort)}
-            options={[["weakest", "Weakest memory"], ["recent", "Recently solved"], ["due", "Next due"], ["number", "Number"]]}
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))]">
+        <div className="col-span-2 lg:col-span-1">
+          <Input
+            type="search"
+            value={filters.query}
+            onChange={(e) => set("query")(e.target.value)}
+            aria-label="Search by title or number"
+            placeholder="Search by title or number…"
           />
         </div>
+        <Filter label="Pattern" value={filters.pattern} onChange={set("pattern")} options={patternOptions} />
+        <Filter
+          label="Difficulty"
+          value={filters.difficulty}
+          onChange={set("difficulty")}
+          options={[["all", "Any difficulty"], ["1", "Easy"], ["2", "Medium"], ["3", "Hard"]]}
+        />
+        <Filter
+          label="Memory"
+          value={filters.memory}
+          onChange={set("memory")}
+          options={[["all", "Any memory"], ["secure", "Secure"], ["fading", "Fading"]]}
+        />
+        <Filter
+          label="Sort by"
+          value={sort}
+          onChange={(v) => setSort(v as Sort)}
+          options={[["weakest", "Sort: Weakest"], ["recent", "Sort: Recent"], ["due", "Sort: Next due"], ["number", "Sort: Number"]]}
+        />
       </div>
 
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground" role="status">
           {filtered ? `${shown.length} of ${plural(rows.length, "problem")}` : plural(rows.length, "problem")}
         </p>
         {filtered && shown.length > 0 && (
-          <Button variant="ghost" size="sm" className="h-9" onClick={() => setFilters(NO_FILTERS)}>Clear filters</Button>
+          <Button variant="ghost" size="sm" className="h-8" onClick={() => setFilters(NO_FILTERS)}>Clear filters</Button>
         )}
       </div>
 
@@ -119,20 +120,32 @@ export function SolvedList({ today, rows }: { today: DayKey; rows: LibraryRow[] 
             return (
               <li
                 key={r.slug}
-                className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-x-3 px-4 py-2.5 sm:grid-cols-[2.75rem_minmax(0,1fr)_6.5rem_7rem_9rem] sm:px-5"
+                className="group grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5 sm:grid-cols-[2.75rem_minmax(0,1fr)_5.5rem_7rem_7.5rem_auto] sm:px-5"
               >
                 <span className="text-sm tabular-nums text-muted-foreground">{r.number}</span>
                 <div className="min-w-0">
-                  <Link href={`/library/${r.slug}`} className="flex min-h-9 items-center font-semibold break-words hover:underline">
+                  <Link href={`/library/${r.slug}`} className="flex min-h-8 items-center font-semibold break-words hover:underline">
                     {r.title}
                   </Link>
-                  <p className="hidden text-sm text-muted-foreground sm:block">{pattern}</p>
+                  <p className="hidden text-xs text-muted-foreground sm:block">{pattern}</p>
                 </div>
-                <div className="col-start-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground sm:contents">
+                <div className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground sm:contents">
                   <Difficulty level={r.difficulty} />
-                  <span className="sm:hidden">{pattern}</span>
+                  <span className="text-xs sm:hidden">{pattern}</span>
                   <RecallBar recall={r.recall} className="text-foreground" />
                   <span className="text-sm text-muted-foreground">{dueText(r.dueDay, today)}</span>
+                </div>
+                <div className="col-start-3 row-start-1 flex items-center gap-1 sm:col-start-auto sm:row-start-auto">
+                  <Button asChild variant="ghost" size="sm" className="h-8 px-2.5">
+                    <Link href={`/review?slug=${r.slug}`} aria-label={`Review ${r.title}`}>
+                      Review
+                    </Link>
+                  </Button>
+                  <Button asChild variant="ghost" size="sm" className="h-8 px-2 text-muted-foreground hover:text-foreground" title="Open on LeetCode">
+                    <a href={leetcodeUrl(r.slug)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${r.title} on LeetCode`}>
+                      <ExternalLink className="size-4" />
+                    </a>
+                  </Button>
                 </div>
               </li>
             );
@@ -155,18 +168,15 @@ function Filter({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="min-w-0 space-y-1">
-      <span aria-hidden className="block text-sm font-medium">{label}</span>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger aria-label={label} className="w-full min-w-0">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map(([id, name]) => (
-            <SelectItem key={id} value={id}>{name}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger aria-label={label} className="w-full min-w-0">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map(([id, name]) => (
+          <SelectItem key={id} value={id}>{name}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

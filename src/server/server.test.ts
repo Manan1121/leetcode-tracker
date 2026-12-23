@@ -307,6 +307,9 @@ const state = vi.hoisted(() => {
     rateLimit: {
       deleteMany: vi.fn(async () => ({ count: 0 })),
     },
+    studyList: {
+      findFirst: vi.fn(async () => null),
+    },
     $queryRaw: vi.fn(async () => {
       throw new Error("DB disabled in unit test");
     }),
@@ -356,10 +359,12 @@ vi.mock("@/lib/email/service", () => ({
 }));
 
 import { GET as runReminderCron } from "@/app/api/cron/send-reminders/route";
+import { CATALOG } from "@/lib/core/patterns";
 import { getRateLimitIdentifier, rateLimit, resetMemoryRateLimits } from "@/lib/rate-limit";
 import { logSolve, recomputeAll, undoReview } from "@/server/memory";
+import { getPattern } from "@/server/patterns";
 import { captureSolve, syncLeetCode } from "@/server/sync";
-import { loadTracked } from "@/server/today";
+import { getToday, loadTracked } from "@/server/today";
 
 function makeUser(overrides: Partial<User> = {}): User {
   const now = new Date("2026-12-22T15:00:00Z");
@@ -627,5 +632,45 @@ describe("cron reminder concurrency and fault isolation", () => {
     expect(body.dailySent).toBe(8);
     expect(peakConcurrency).toBeGreaterThan(1);
     expect(peakConcurrency).toBeLessThanOrEqual(5);
+  });
+});
+
+describe("pattern full problem list and Today synced solve previews", () => {
+  beforeEach(() => {
+    state.reset();
+    vi.clearAllMocks();
+  });
+
+  it("returns the complete list of problems in a pattern with solved status and Blind 75 ordering", async () => {
+    const user = makeUser();
+    await logSolve(user, { slug: "two-sum", grade: 4, minutes: 8 });
+
+    const data = await getPattern(user, "arrays-hashing");
+    const expectedCount = CATALOG.filter((p) => p.pattern === "arrays-hashing").length;
+    expect(data.allProblems).toHaveLength(expectedCount);
+
+    const twoSum = data.allProblems.find((p) => p.slug === "two-sum")!;
+    expect(twoSum.solved).toBe(true);
+    expect(twoSum.recall).toBeGreaterThan(0.9);
+    expect(data.allProblems.some((p) => !p.solved)).toBe(true);
+  });
+
+  it("includes interval previews and extension stats on unrated Today solves", async () => {
+    const user = makeUser();
+    await captureSolve(user, {
+      submissionId: "777",
+      slug: "two-sum",
+      language: "python3",
+      code: "pass",
+      failedAttempts: 1,
+      minutes: 15,
+      solvedAt: "2026-12-22T12:00:00.000Z",
+    });
+
+    const today = await getToday(user);
+    expect(today.toRate).toHaveLength(1);
+    expect(today.toRate[0].minutes).toBe(15);
+    expect(today.toRate[0].failedAttempts).toBe(1);
+    expect(today.toRate[0].intervals[3]).toBeGreaterThan(0);
   });
 });

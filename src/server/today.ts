@@ -1,15 +1,15 @@
 import type { Problem, Review, Submission, User } from "@prisma/client";
 import { dateToKey, dayKey, diffDays, addDays, type DayKey } from "@/lib/core/dates";
-import { SOLVE_MINUTES } from "@/lib/core/memory";
+import { previewIntervals, SOLVE_MINUTES, suggestForSolve, type Grade } from "@/lib/core/memory";
 import { patternName, patternOf, pickFromList, pickNew, readiness, type PatternReadiness, type TrackedProblem } from "@/lib/core/patterns";
 import { buildPlan, phaseFor, RECALL_MINUTES, type Phase } from "@/lib/core/plan";
 import { prisma } from "./db";
 import { getFocusList } from "./lists";
-import { ensureMemory } from "./memory";
+import { ensureMemory, toEvents } from "./memory";
 
 const NEW_PICKS = 8;
 
-export type TrackedReview = Pick<Review, "id" | "reviewedAt" | "kind" | "grade" | "timeSpent" | "confirmed" | "mistakes">;
+export type TrackedReview = Pick<Review, "id" | "reviewedAt" | "kind" | "grade" | "timeSpent" | "confirmed" | "mistakes" | "failedAttempts">;
 export type TrackedSubmission = Pick<Submission, "id" | "stability" | "lastReviewedAt" | "solvedAt" | "nextReviewDate"> & {
   problem: Problem;
   reviews: TrackedReview[];
@@ -28,7 +28,7 @@ export async function loadTracked(user: User): Promise<TrackedSubmission[]> {
       nextReviewDate: true,
       problem: true,
       reviews: {
-        select: { id: true, reviewedAt: true, kind: true, grade: true, timeSpent: true, confirmed: true, mistakes: true },
+        select: { id: true, reviewedAt: true, kind: true, grade: true, timeSpent: true, confirmed: true, mistakes: true, failedAttempts: true },
         orderBy: { reviewedAt: "asc" },
       },
     },
@@ -80,7 +80,18 @@ export interface TodayData {
   items: TodayItem[];
   deferred: number;
   done: { id: string; title: string; slug: string; kind: string; grade: number }[];
-  toRate: { reviewId: string; title: string; slug: string; number: number; difficulty: number; day: DayKey }[];
+  toRate: {
+    reviewId: string;
+    title: string;
+    slug: string;
+    number: number;
+    difficulty: number;
+    day: DayKey;
+    minutes: number | null;
+    failedAttempts: number | null;
+    suggested: Grade | null;
+    intervals: Record<Grade, number>;
+  }[];
   streak: number;
   patterns: PatternReadiness[];
   tracked: number;
@@ -167,7 +178,21 @@ export async function getToday(user: User, extraMinutes = 0): Promise<TodayData>
     toRate: events
       .filter((e) => !e.review.confirmed)
       .sort((a, b) => b.review.reviewedAt.getTime() - a.review.reviewedAt.getTime())
-      .map(({ review, s, day }) => ({ reviewId: review.id, title: s.problem.title, slug: s.problem.titleSlug, number: s.problem.id, difficulty: s.problem.difficulty, day })),
+      .map(({ review, s, day }) => {
+        const others = s.reviews.filter((r) => r.id !== review.id);
+        return {
+          reviewId: review.id,
+          title: s.problem.title,
+          slug: s.problem.titleSlug,
+          number: s.problem.id,
+          difficulty: s.problem.difficulty,
+          day,
+          minutes: review.timeSpent,
+          failedAttempts: review.failedAttempts,
+          suggested: suggestForSolve(review.timeSpent, s.problem.difficulty, review.failedAttempts ?? 0),
+          intervals: previewIntervals(toEvents(others, user.timezone), day, user.desiredRetention),
+        };
+      }),
     streak: streak(new Set(events.map((e) => e.day)), today),
     patterns: readiness(tracked, user.interviewDate && daysLeft !== null ? user.interviewDate : today),
     tracked: rows.length,

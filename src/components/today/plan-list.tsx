@@ -9,7 +9,11 @@ import { leetcodeUrl, plural } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import type { TodayItem } from "@/server/today";
 
-const KIND = { recall: "Quick recall", resolve: "Solve again", new: "New problem" };
+const KIND: Record<TodayItem["kind"], { label: string; badge: string }> = {
+  recall: { label: "Quick recall", badge: "bg-muted text-foreground" },
+  resolve: { label: "Solve again", badge: "bg-shaky-wash text-shaky" },
+  new: { label: "New problem", badge: "bg-brand-wash text-foreground" },
+};
 
 export function PlanList({ items, deferred, extra }: { items: TodayItem[]; deferred: number; extra: number }) {
   const { logSolve } = useCommands();
@@ -34,11 +38,27 @@ export function PlanList({ items, deferred, extra }: { items: TodayItem[]; defer
               <span className="text-sm text-muted-foreground">min</span>
             </div>
             <div className={cn("min-w-0 flex-1", item.kind === "new" ? "basis-52" : "basis-0")}>
-              <p className="font-semibold">
-                {item.submissionId ? <Link href={`/library/${item.slug}`} className="hover:underline">{item.title}</Link> : item.title}
-              </p>
-              <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-                <span className="font-medium text-foreground">{KIND[item.kind]}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-semibold">
+                  {item.submissionId ? (
+                    <Link href={`/library/${item.slug}`} className="hover:underline">{item.title}</Link>
+                  ) : (
+                    <a href={leetcodeUrl(item.slug)} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                      {item.title}
+                    </a>
+                  )}
+                </p>
+                {/* Keep pattern hidden on due reviews to avoid giving away the approach. */}
+                {item.kind === "new" && item.pattern && (
+                  <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
+                    {item.pattern}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
+                <span className={cn("rounded-sm px-1.5 py-0.5 text-xs font-semibold", KIND[item.kind].badge)}>
+                  {KIND[item.kind].label}
+                </span>
                 <Difficulty level={item.difficulty} />
                 <span>{item.why}</span>
               </p>

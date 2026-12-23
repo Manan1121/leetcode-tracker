@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { GradeButtons } from "@/components/shared/grade-buttons";
+import { GradeButtons, formatInterval } from "@/components/shared/grade-buttons";
 import { Button } from "@/components/ui/button";
 import { api, errorText, plural } from "@/lib/client";
 import { relativeDay, type DayKey } from "@/lib/core/dates";
@@ -20,15 +21,32 @@ export function RateSynced({ solves, today }: { solves: TodayData["toRate"]; tod
   const left = solves.filter((s) => !rated.has(s.reviewId));
   if (left.length === 0) return null;
 
-  const rate = async (id: string, grade: Grade) => {
-    setRated((prev) => new Set(prev).add(id));
+  const undo = async (id: string) => {
     try {
-      await api(`/api/reviews/${id}`, { method: "PATCH", body: { grade } });
+      await api(`/api/reviews/${id}?undo`, { method: "DELETE" });
+      setRated((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      router.refresh();
+    } catch (error) {
+      toast.error(errorText(error));
+    }
+  };
+
+  const rate = async (solve: TodayData["toRate"][number], grade: Grade) => {
+    setRated((prev) => new Set(prev).add(solve.reviewId));
+    try {
+      const { interval } = await api<{ interval: number }>(`/api/reviews/${solve.reviewId}`, { method: "PATCH", body: { grade } });
+      toast.success(`${solve.title} — next review in ${formatInterval(interval)}`, {
+        action: { label: "Undo", onClick: () => void undo(solve.reviewId) },
+      });
       router.refresh();
     } catch (error) {
       setRated((prev) => {
         const next = new Set(prev);
-        next.delete(id);
+        next.delete(solve.reviewId);
         return next;
       });
       toast.error(errorText(error));
@@ -40,15 +58,31 @@ export function RateSynced({ solves, today }: { solves: TodayData["toRate"]; tod
       <h2>How did {left.length === 1 ? "this one" : "these"} go?</h2>
       <p className="mb-3 mt-1 text-sm text-muted-foreground">From LeetCode. They&apos;re scheduled as Good until you say otherwise.</p>
       <ul className="panel divide-y">
-        {left.slice(0, all ? undefined : SHOWN).map((s) => (
-          <li key={s.reviewId} className="grid items-center gap-3 px-4 py-3 sm:grid-cols-[1fr_20rem]">
-            <span className="min-w-0">
-              <span className="font-medium">{s.title}</span>
-              <span className="ml-2 text-sm text-muted-foreground">solved {relativeDay(s.day, today)}</span>
-            </span>
-            <GradeButtons compact onGrade={(grade) => void rate(s.reviewId, grade)} label={`How did ${s.title} go?`} />
-          </li>
-        ))}
+        {left.slice(0, all ? undefined : SHOWN).map((s) => {
+          const details = [
+            `solved ${relativeDay(s.day, today)}`,
+            s.minutes !== null ? `${s.minutes} min` : null,
+            s.failedAttempts !== null ? (s.failedAttempts === 0 ? "first try" : plural(s.failedAttempts, "failed attempt")) : null,
+          ].filter(Boolean);
+
+          return (
+            <li key={s.reviewId} className="grid items-center gap-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_21rem]">
+              <div className="min-w-0">
+                <Link href={`/library/${s.slug}`} className="font-semibold hover:underline">
+                  {s.title}
+                </Link>
+                <p className="mt-0.5 text-sm text-muted-foreground">{details.join(" · ")}</p>
+              </div>
+              <GradeButtons
+                compact
+                intervals={s.intervals}
+                suggested={s.suggested ?? undefined}
+                onGrade={(grade) => void rate(s, grade)}
+                label={`How did ${s.title} go?`}
+              />
+            </li>
+          );
+        })}
       </ul>
       {!all && left.length > SHOWN && (
         <Button variant="ghost" size="sm" className="mt-2" onClick={() => setAll(true)}>
