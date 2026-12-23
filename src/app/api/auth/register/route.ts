@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { registerSchema } from "@/lib/validations/auth";
 import { rateLimit, getRateLimitIdentifier } from "@/lib/rate-limit";
 import { z } from "zod";
+import { prisma } from "@/server/db";
 
-const prisma = new PrismaClient();
 const BCRYPT_ROUNDS = 12;
 
 export async function POST(request: NextRequest) {

@@ -1,107 +1,71 @@
-import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-import { EmailService } from '@/lib/email/service';
+import { NextResponse } from "next/server";
+import type { User } from "@prisma/client";
+import { dayKey } from "@/lib/core/dates";
+import { isAuthorized, isDailyDue, isWeeklyDue } from "@/lib/email/schedule";
+import { sendDailyReminder, sendWeeklySummary } from "@/lib/email/service";
+import { prisma } from "@/server/db";
+import { syncLeetCode } from "@/server/sync";
 
-const prisma = new PrismaClient();
+export const maxDuration = 60;
 
-export async function GET(request: Request) {
-  // Security: Verify this is from your cron service
-  const authHeader = request.headers.get('authorization');
-  const cronSecret = process.env.CRON_SECRET;
-  
-  // For development, allow without secret
-  if (process.env.NODE_ENV === 'production' && authHeader !== `Bearer ${cronSecret}`) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+async function run(request: Request) {
+  const production = process.env.NODE_ENV === "production";
+  if (!isAuthorized(request.headers.get("authorization"), process.env.CRON_SECRET, production)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  try {
-    console.log('Starting email reminder cron job...');
-    
-    // Find all users with due reviews
-    const usersWithDueReviews = await prisma.user.findMany({
-      where: {
-        emailNotifications: true,
-        submissions: {
-          some: {
-            nextReviewDate: {
-              lte: new Date()
-            }
-          }
-        }
-      },
-      include: {
-        submissions: {
-          where: {
-            nextReviewDate: {
-              lte: new Date()
-            }
-          },
-          include: {
-            problem: true
-          }
-        }
-      }
-    });
+  const hourly = process.env.REMINDER_SCHEDULE === "hourly";
+  const counts = { users: 0, synced: 0, syncFailed: 0, dailySent: 0, dailyFailed: 0, weeklySent: 0, weeklyFailed: 0, errors: 0 };
 
-    console.log(`Found ${usersWithDueReviews.length} users with due reviews`);
+  // One broken account or step is counted and skipped; everyone else still gets theirs.
+  const attempt = async (user: User, step: string, task: () => Promise<void>, failure: "syncFailed" | "errors" = "errors") => {
+    try {
+      await task();
+    } catch (error) {
+      counts[failure]++;
+      console.error(`Cron ${step} failed for user ${user.id}:`, error);
+    }
+  };
 
-    // Send emails
-    let emailsSent = 0;
-    let emailsFailed = 0;
-    const results = [];
+  const users = await prisma.user.findMany();
+  for (const user of users) {
+    counts.users++;
 
-    for (const user of usersWithDueReviews) {
-      if (user.submissions.length > 0) {
-        try {
-          const sent = await EmailService.sendReviewReminder(
-            user.id, 
-            user.submissions
-          );
-          
-          if (sent) {
-            emailsSent++;
-            results.push({
-              userId: user.id,
-              email: user.email,
-              problems: user.submissions.length,
-              status: 'sent'
-            });
-          } else {
-            emailsFailed++;
-            results.push({
-              userId: user.id,
-              email: user.email,
-              problems: user.submissions.length,
-              status: 'failed'
-            });
-          }
-        } catch (error) {
-          emailsFailed++;
-          console.error(`Failed to send email to ${user.email}:`, error);
-        }
-      }
+    if (user.leetcodeUsername) {
+      await attempt(user, "sync", async () => {
+        await syncLeetCode(user);
+        counts.synced++;
+      }, "syncFailed");
     }
 
-    return NextResponse.json({ 
-      success: true,
-      summary: {
-        usersProcessed: usersWithDueReviews.length,
-        emailsSent,
-        emailsFailed,
-        timestamp: new Date().toISOString()
-      },
-      results
-    });
-  } catch (error) {
-    console.error('Cron job failed:', error);
-    return NextResponse.json({ 
-      error: 'Failed to send reminders',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, { status: 500 });
+    const now = new Date();
+    const today = dayKey(now, user.timezone);
+    const schedule = { now, timezone: user.timezone, reviewHour: user.reviewHour, hourly };
+
+    if (isDailyDue({ ...schedule, enabled: user.emailNotifications, lastReminderOn: user.lastReminderOn })) {
+      await attempt(user, "daily reminder", async () => {
+        const result = await sendDailyReminder(user);
+        if (result === "failed") counts.dailyFailed++;
+        if (result !== "sent") return;
+        counts.dailySent++;
+        await prisma.user.update({ where: { id: user.id }, data: { lastReminderOn: today } });
+      });
+    }
+
+    if (isWeeklyDue({ ...schedule, enabled: user.weeklySummary, lastWeeklyOn: user.lastWeeklyOn })) {
+      await attempt(user, "weekly summary", async () => {
+        const result = await sendWeeklySummary(user);
+        if (result === "failed") counts.weeklyFailed++;
+        if (result !== "sent") return;
+        counts.weeklySent++;
+        await prisma.user.update({ where: { id: user.id }, data: { lastWeeklyOn: today } });
+      });
+    }
   }
+
+  return NextResponse.json(counts);
 }
 
-// Also support POST for some cron services
-export async function POST(request: Request) {
-  return GET(request);
-}
+// Vercel Cron calls GET; POST is for other schedulers.
+export const GET = run;
+export const POST = run;

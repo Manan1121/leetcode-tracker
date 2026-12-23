@@ -1,236 +1,135 @@
-# 🧠 LeetCode Tracker
+# LeetCode Tracker
 
-A modern web application for tracking your LeetCode journey with spaced repetition, personal notes, and email reminders to help you master algorithms systematically.
+An interview-prep tracker. It imports your LeetCode solves, schedules each problem for review before you are likely to forget it, and tells you what to do today.
 
-![LeetCode Tracker](https://img.shields.io/badge/LeetCode-Tracker-blue)
-![Next.js](https://img.shields.io/badge/Next.js-15.5.0-black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)
-![Prisma](https://img.shields.io/badge/Prisma-6.14.0-2D3748)
+## What it does
 
-## ✨ Features
+- Today: a plan that fits your minutes per day. Quick recalls, full re-solves and new problems.
+- Spaced repetition with FSRS. Every solve and review is stored, and a problem's memory is recalculated from that history, so changing a rating or undoing one is exact.
+- An optional interview date. More new patterns early, mostly reviews later, nothing new in the last week.
+- A guide to each of 18 interview patterns, with a code template, and a quick drill for recognizing them.
+- Your own study lists, pasted as links, numbers or titles. One of them can feed the daily plan.
+- Library, progress and mock interviews.
+- Import from a public LeetCode profile.
+- A browser extension that logs each solve with code, failed attempts and time.
+- Optional daily reminder and weekly summary by email.
+- Export of your problems, reviews, lists and mocks as JSON. Account deletion in Settings.
 
-### 🎯 Core Functionality
-- **Problem Tracking**: Log every LeetCode problem you solve with personal difficulty ratings and time spent
-- **Personal Notes**: Add detailed notes and solution code to remember key patterns and insights
-- **Spaced Repetition**: Intelligent review scheduling using the SM-2 algorithm to optimize retention
-- **Progress Dashboard**: Comprehensive statistics and visual progress tracking
+## Local setup
 
-### 🔐 Authentication & User Management
-- **Google OAuth**: Seamless login with Google authentication
-- **Email/Password**: Traditional authentication option
-- **User Profiles**: Customizable profiles with settings and preferences
+You need Node.js 24 or later and Docker (or any PostgreSQL database).
 
-### 📧 Smart Email System
-- **Review Reminders**: Automated email notifications when problems are due for review
-- **Weekly Summaries**: Progress reports showing your weekly achievements
-- **Customizable Notifications**: Control when and how you receive email alerts
-
-### 📊 Analytics & Insights
-- **Personal Difficulty Tracking**: Rate problems based on your experience
-- **Time Tracking**: Monitor how long you spend on each problem
-- **Review Statistics**: Track your retention and review performance
-- **Progress Visualization**: Charts and graphs showing your improvement over time
-
-## 🚀 Tech Stack
-
-### Frontend
-- **Next.js 15.5.0** - React framework with App Router
-- **TypeScript** - Type-safe development
-- **Tailwind CSS 4** - Modern utility-first styling
-- **Radix UI** - Accessible component primitives
-- **Lucide React** - Beautiful icons
-
-### Backend
-- **Next.js API Routes** - Serverless backend functions
-- **NextAuth.js** - Complete authentication solution
-- **Prisma** - Type-safe database ORM
-- **PostgreSQL** - Robust relational database
-
-### Email & Notifications
-- **Resend** - Modern email delivery service
-- **Cron Jobs** - Automated reminder scheduling
-
-### Development Tools
-- **ESLint** - Code linting and formatting
-- **TypeScript** - Static type checking
-- **Prisma Studio** - Database management
-
-## 🛠️ Installation
-
-### Prerequisites
-- Node.js 18+ 
-- PostgreSQL database
-- Resend account for email functionality
-- Google OAuth credentials (optional)
-
-### 1. Clone the Repository
-```bash
-git clone <your-repo-url>
-cd leetcode-tracker
-```
-
-### 2. Install Dependencies
 ```bash
 npm install
-```
-
-### 3. Environment Setup
-Create a `.env` file in the root directory:
-
-```env
-# Database
-DATABASE_URL="your-postgresql-connection-string"
-
-# Next.js
-NEXT_PUBLIC_APP_URL="http://localhost:3000"
-NEXTAUTH_URL="http://localhost:3000"
-NEXTAUTH_SECRET="your-nextauth-secret"
-
-# Google OAuth (optional)
-GOOGLE_CLIENT_ID="your-google-client-id"
-GOOGLE_CLIENT_SECRET="your-google-client-secret"
-
-# Email Service
-RESEND_API_KEY="your-resend-api-key"
-EMAIL_FROM="noreply@yourdomain.com"
-
-# Cron Job Security
-CRON_SECRET="your-secure-cron-secret"
-```
-
-### 4. Database Setup
-```bash
-# Generate Prisma client
-npx prisma generate
-
-# Run database migrations
-npx prisma db push
-
-# (Optional) Seed database
-npx prisma db seed
-```
-
-### 5. Start Development Server
-```bash
+docker compose up -d
+cp .env.example .env        # then set NEXTAUTH_SECRET
+npx prisma migrate deploy
 npm run dev
 ```
 
-Visit `http://localhost:3000` to see your application running!
+Open http://localhost:3000.
 
-## 📁 Project Structure
+## Upgrading an existing install
 
-```
-├── src/
-│   ├── app/                    # Next.js App Router pages
-│   │   ├── api/               # API routes
-│   │   │   ├── auth/          # Authentication endpoints
-│   │   │   ├── cron/          # Scheduled job endpoints
-│   │   │   └── reviews/       # Review system
-│   │   ├── dashboard/         # Dashboard page
-│   │   ├── problems/          # Problem tracking page
-│   │   ├── reviews/           # Review interface
-│   │   └── schedule/          # Review scheduling
-│   ├── components/            # Reusable UI components
-│   │   ├── dashboard/         # Dashboard-specific components
-│   │   ├── ui/               # Base UI components
-│   │   └── forms/            # Form components
-│   ├── lib/                  # Utility libraries
-│   │   ├── auth/             # Authentication utilities
-│   │   ├── email/            # Email service
-│   │   └── utils.ts          # Helper functions
-│   └── types/                # TypeScript type definitions
-├── prisma/                   # Database schema and migrations
-├── public/                   # Static assets
-└── package.json             # Dependencies and scripts
-```
+1. Back up the database first.
+2. If it was created with `prisma db push` rather than migrations, run `npx prisma db push` instead of `npx prisma migrate deploy`.
+3. Old reviews are converted to the new scheduler automatically the first time each user opens the app.
 
-## 🎮 Usage
+Google accounts are no longer linked to password accounts by matching email, because registration does not verify addresses.
 
-### Adding Problems
-1. Navigate to the "Problems" page
-2. Search for a LeetCode problem or add it manually
-3. Set your personal difficulty rating (1-5)
-4. Add time spent and any notes
-5. Save your solution code for future reference
+## Environment variables
 
-### Review System
-- Problems are automatically scheduled for review using spaced repetition
-- Check the "Reviews" page for problems due today
-- Rate how well you remembered each problem (1-5)
-- The algorithm adjusts future review intervals based on your performance
+| Name | Required | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `NEXTAUTH_URL` | Yes | Public address of the app, used for sign-in |
+| `NEXTAUTH_SECRET` | Yes | Signs session tokens |
+| `NEXT_PUBLIC_APP_URL` | Recommended | Address used in email links. Read at build time. Falls back to `NEXTAUTH_URL` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No | Google sign-in. The button appears only when both are set |
+| `RESEND_API_KEY` | For email | [Resend](https://resend.com) API key |
+| `EMAIL_FROM` | For email | Sender on a domain verified in Resend. The default `onboarding@resend.dev` only delivers to your own Resend account address |
+| `CRON_SECRET` | In production | Protects the reminder endpoint. Without it, production refuses every call |
+| `REMINDER_SCHEDULE` | No | `hourly` if the cron runs every hour. Default `daily` |
 
-### Dashboard Analytics
-- View your solving streak and total problems solved
-- See upcoming reviews and overdue problems
-- Track your progress with visual charts
-- Monitor time spent and difficulty distribution
+For Google sign-in, add `<your app address>/api/auth/callback/google` as an authorised redirect URI.
 
-### Email Notifications
-- Receive daily reminders for problems due for review
-- Get weekly summary reports of your progress
-- Customize notification preferences in settings
+## How scheduling works
 
-## 🔧 Configuration
+- After each solve or review you rate it Again, Hard, Good or Easy. FSRS turns the history into an estimate of how likely you are to remember the problem on any day, and the date of the next review.
+- Target recall (85%, 90% or 95%) sets how early that review comes. Higher means more reviews.
+- A problem is re-solved rather than just recalled after a weak rating, or if you have not coded it in 30 days.
+- The share of new problems depends on the interview date: about 60% of your time more than 21 days out, 30% from 8 to 21 days, none in the last 7 days, where spare time goes to the weakest memories. Without a date the plan stays a steady mix.
+- A pattern counts as solid with at least 3 problems you are predicted to recall (80% or better, with a week or more of stability).
 
-### Email Setup
-1. Sign up for a [Resend](https://resend.com) account
-2. Verify your sending domain
-3. Add your API key to the environment variables
-4. Configure the `EMAIL_FROM` address
+All days are calendar days in the time zone set in Settings.
 
-### Authentication Setup
-1. Create a Google OAuth application in the Google Console
-2. Add your client ID and secret to the environment
-3. Configure authorized redirect URIs
+## LeetCode sync
 
-### Database Configuration
-- Use PostgreSQL for production
-- Configure connection pooling for better performance
-- Set up regular backups
+- Add your username in Settings. Only the public profile is read; no password or cookie is ever asked for or stored.
+- LeetCode lists only your latest 20 accepted submissions. If you solve more than that between syncs, log the older ones by hand.
+- A synced solve counts as "Good" until you rate it.
+- Sync runs from Settings, when you open Today if the last one is more than 10 minutes old, and during the reminder job.
+- It uses LeetCode's unofficial GraphQL endpoint, which can change or be unavailable. Everything else keeps working when it is.
 
-## 🚀 Deployment
+## Browser extension
 
-### Vercel (Recommended)
-1. Connect your GitHub repository to Vercel
-2. Add environment variables in the Vercel dashboard
-3. Deploy automatically on push to main branch
+The `extension` folder is a Chrome, Edge or Brave extension. It needs no build step.
 
-### Manual Deployment
+1. Open `chrome://extensions`, turn on Developer mode, choose Load unpacked and select the `extension` folder.
+2. In the tracker, open Settings, find Browser extension and create a connection code.
+3. Paste the code on the page the extension opened, and allow access to your tracker's address.
+4. Reload any LeetCode tabs that were already open.
+
+When LeetCode accepts a submission, a card appears on the page with your time and failed attempts, and you rate it there.
+
+- It reads only the submit and result requests LeetCode's page makes. It sends nothing to LeetCode, and never sees your password.
+- Time counts only while the problem's tab is visible and you've been active in the last 10 minutes. Compile errors don't count as failed attempts.
+- If the tracker can't be reached, solves wait in the browser and are sent later.
+- It works alongside username sync: the same submission is never counted twice. Keep sync on for solves made on other devices.
+- Your saved solution is updated with the newest accepted code unless you edited it by hand. Each solve keeps its own code under History.
+- A connection code works only for sending and rating solves and reading today's plan. The tracker stores a hash of it, and you can disconnect a browser in Settings.
+- After updating the project, choose Reload on the extension in `chrome://extensions`.
+
+## Password reset
+
+Reset links are sent by email, so they need `RESEND_API_KEY`. Without it, the page says that resets are unavailable. Changing or resetting a password signs out every other session.
+
+## Email reminders
+
+`/api/cron/send-reminders` syncs each connected profile, then sends:
+
+- the daily reminder, at most once per local day, only when the plan has something in it;
+- the weekly summary, on Mondays in the user's time zone.
+
+Each has its own switch in Settings. Every attempt is recorded in the `EmailLog` table.
+
+`vercel.json` runs the job once a day at 09:00 UTC, which every Vercel plan allows. In that mode the hour chosen in Settings is ignored, so nobody is skipped. To respect it, run the job every hour and set `REMINDER_SCHEDULE=hourly`: either change the schedule in `vercel.json` to `0 * * * *` (needs a plan that allows hourly crons, such as Vercel Pro) or call the endpoint from another scheduler:
+
 ```bash
-# Build the application
-npm run build
-
-# Start production server
-npm start
+curl -H "Authorization: Bearer $CRON_SECRET" https://your-app.example.com/api/cron/send-reminders
 ```
 
-## 🤝 Contributing
+Users are processed one after another within a 60 second limit, which suits a small number of accounts.
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+## Tests and checks
 
-## 📝 License
+```bash
+npm test
+npm run typecheck
+npm run lint
+```
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+## Problem catalogue
 
-## 🙏 Acknowledgments
+The built-in list of problems, their patterns and the Blind 75 flag is `src/data/catalog.json`. To change it, edit `scripts/patterns.json` or `scripts/blind75.txt`, then run `node scripts/build-catalog.mjs`. It fetches titles and difficulty from LeetCode.
 
-- [LeetCode](https://leetcode.com) for providing the platform that inspired this tracker
-- [Spaced Repetition](https://en.wikipedia.org/wiki/Spaced_repetition) algorithm research
-- The open-source community for the amazing tools and libraries
+## Deploying
 
-## 📞 Support
+On Vercel:
 
-If you have any questions or need help, please:
-1. Check the [Issues](../../issues) page for existing solutions
-2. Create a new issue with detailed information
-3. Reach out to the maintainers
+1. Import the repository.
+2. Create a PostgreSQL database and set the environment variables above.
+3. Apply the schema to it: `DATABASE_URL="<production url>" npx prisma migrate deploy`. The build does not do this. When upgrading, read the upgrade notes first.
+4. Deploy.
 
----
-
-**Happy Coding! 🎉**
-
-*Remember: Consistency beats intensity. Keep solving, keep reviewing, and master those algorithms!*
+Elsewhere: `npm run build`, then `npm start`, and schedule the reminder call yourself.

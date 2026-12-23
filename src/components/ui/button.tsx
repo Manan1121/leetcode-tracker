@@ -5,26 +5,21 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold tracking-tight transition-all duration-200 disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-ring/65 aria-invalid:ring-destructive/30 aria-invalid:border-destructive",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-[color,background-color,border-color,translate] duration-150 active:translate-y-0 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default:
-          "bg-primary text-primary-foreground shadow-[0_12px_20px_-15px_rgba(17,17,17,0.9)] hover:-translate-y-0.5 hover:bg-black",
-        destructive:
-          "bg-destructive text-white shadow-[0_12px_20px_-15px_rgba(229,72,77,0.95)] hover:-translate-y-0.5 hover:bg-destructive/90",
-        outline:
-          "border border-border bg-card text-foreground shadow-sm hover:-translate-y-0.5 hover:border-black/35 hover:bg-white",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:-translate-y-0.5 hover:bg-secondary/80",
-        ghost:
-          "text-foreground hover:bg-black/5",
-        link: "text-primary underline-offset-4 hover:underline",
+        default: "bg-primary text-primary-foreground shadow-[0_12px_20px_-15px_rgb(17_17_17/0.9)] hover:-translate-y-0.5",
+        destructive: "bg-destructive text-background hover:bg-destructive/88",
+        outline: "border border-input/50 bg-card text-foreground hover:-translate-y-0.5 hover:border-foreground/50",
+        secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
+        ghost: "text-foreground hover:bg-muted",
+        link: "text-foreground underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4 py-2 has-[>svg]:px-3",
-        sm: "h-8 rounded-lg gap-1.5 px-3 has-[>svg]:px-2.5",
-        lg: "h-11 rounded-xl px-6 text-[0.95rem] has-[>svg]:px-4",
+        default: "h-10 px-4",
+        sm: "h-9 gap-1.5 px-3",
+        lg: "h-12 px-6 text-base",
         icon: "size-10",
       },
     },

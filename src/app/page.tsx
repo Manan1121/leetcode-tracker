@@ -1,98 +1,62 @@
 import Link from "next/link";
-import { ArrowRight, Brain, ChartColumnBig, Clock3, NotebookPen } from "lucide-react";
+import { redirect } from "next/navigation";
+import { ForgettingCurve } from "@/components/landing/forgetting-curve";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { currentUser } from "@/server/session";
 
-const features = [
+const STEPS = [
   {
-    title: "Capture Every Solve",
-    description: "Store time spent, your own difficulty rating, and notes right after each submission.",
-    icon: NotebookPen,
+    title: "Solve on LeetCode",
+    body: "Practice where you already do. Add your username and nothing else: only your public profile is read.",
   },
   {
-    title: "Review at the Right Time",
-    description: "Use spaced repetition to surface questions before you forget patterns.",
-    icon: Brain,
+    title: "It appears here",
+    body: "Accepted solves are imported and scheduled. The Chrome extension also asks how each one went, right on the LeetCode page.",
   },
   {
-    title: "Stay Honest with Data",
-    description: "Track solve volume, pace, and review load in one place.",
-    icon: ChartColumnBig,
+    title: "Get today's plan",
+    body: "A list that fits the minutes you have: quick recalls, full re-solves and new problems from your thinnest patterns.",
+  },
+  {
+    title: "Be ready on the date",
+    body: "New patterns come early, reviews take over, and the last week adds nothing new.",
   },
 ];
 
-export default function Home() {
-  return (
-    <div className="space-y-12 pb-8">
-      <section className="glass-panel relative overflow-hidden px-6 py-10 sm:px-10 sm:py-12">
-        <div className="absolute -right-12 -top-12 h-36 w-36 rounded-full bg-[#ffa1161f] blur-2xl" />
-        <div className="absolute -bottom-20 left-24 h-44 w-44 rounded-full bg-[#00b8a31c] blur-3xl" />
+export default async function Home() {
+  if (await currentUser()) redirect("/today");
 
-        <div className="relative max-w-3xl space-y-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-            Structured LeetCode Practice
+  return (
+    <div className="space-y-20">
+      <section className="space-y-8">
+        <div className="panel relative space-y-4 overflow-hidden px-6 py-10 sm:px-10 sm:py-14">
+          <span aria-hidden className="pointer-events-none absolute -top-16 -right-12 size-56 rounded-full bg-[#ffa116]/25 blur-3xl" />
+          <span aria-hidden className="pointer-events-none absolute -bottom-24 left-1/3 size-56 rounded-full bg-[#00b8a3]/20 blur-3xl" />
+          <h1 className="relative max-w-[18ch] sm:text-5xl">Be ready on interview day, not only the day you solved it</h1>
+          <p className="relative max-w-[60ch] text-lg text-muted-foreground">
+            A problem you solved three weeks ago may be gone by the time someone asks it. This tracker estimates what you are about to forget and puts it in front of you in time.
           </p>
-          <h1 className="text-4xl leading-tight sm:text-5xl">
-            A focused tracker for problems, reviews, and momentum.
-          </h1>
-          <p className="max-w-2xl text-base text-muted-foreground sm:text-lg">
-            Keep your workflow simple: log what you solved, revisit what matters, and build retention
-            with an interface that stays out of your way.
-          </p>
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Link href="/problems">
-              <Button size="lg">
-                Add Solved Problem
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
-            <Link href="/dashboard">
-              <Button size="lg" variant="outline">
-                Open Dashboard
-              </Button>
-            </Link>
+          <div className="relative flex flex-wrap gap-2 pt-2">
+            <Button asChild size="lg"><Link href="/register">Create account</Link></Button>
+            <Button asChild size="lg" variant="outline"><Link href="/login">Sign in</Link></Button>
           </div>
         </div>
+        <ForgettingCurve />
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <Card className="bg-black text-white">
-          <CardContent className="flex items-center justify-between py-6">
-            <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-white/70">Focus</p>
-              <p className="mt-2 text-2xl font-semibold">Problem First</p>
-            </div>
-            <Clock3 className="h-7 w-7 text-[#ffa116]" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="py-6">
-            <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Tone</p>
-            <p className="mt-2 text-2xl font-semibold">Clean UI</p>
-            <p className="mt-1 text-sm text-muted-foreground">Minimal chrome, strong hierarchy.</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="py-6">
-            <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Method</p>
-            <p className="mt-2 text-2xl font-semibold">Spaced Recall</p>
-            <p className="mt-1 text-sm text-muted-foreground">Practice timing modeled for memory.</p>
-          </CardContent>
-        </Card>
-      </section>
-
-      <section className="grid gap-4 md:grid-cols-3">
-        {features.map((feature) => (
-          <Card key={feature.title} className="h-full">
-            <CardHeader>
-              <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border/80 bg-white">
-                <feature.icon className="h-5 w-5" />
+      <section aria-labelledby="how" className="space-y-6">
+        <h2 id="how">How it works</h2>
+        <ol className="grid gap-x-12 gap-y-8 sm:grid-cols-2">
+          {STEPS.map((step, i) => (
+            <li key={step.title} className="flex gap-4">
+              <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#111111] font-bold text-[#ffa116] ring-1 ring-border">{i + 1}</span>
+              <div className="space-y-1">
+                <h3 className="text-lg font-bold">{step.title}</h3>
+                <p className="max-w-[45ch] text-muted-foreground">{step.body}</p>
               </div>
-              <CardTitle className="text-xl">{feature.title}</CardTitle>
-              <CardDescription>{feature.description}</CardDescription>
-            </CardHeader>
-          </Card>
-        ))}
+            </li>
+          ))}
+        </ol>
       </section>
     </div>
   );
