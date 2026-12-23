@@ -49,7 +49,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
               <Flame aria-hidden className="size-3.5 text-brand" /> {plural(data.streak, "day")} streak
             </span>
           )}
-          <SyncOnOpen stale={isStale(user)} />
+          <SyncOnOpen connected={!!user.leetcodeUsername} stale={isStale(user)} />
         </div>
 
         <h1>

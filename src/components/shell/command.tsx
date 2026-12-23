@@ -54,9 +54,13 @@ function searchLocalCatalog(query: string): Result[] {
 
 export async function runSync(refresh: () => void) {
   try {
-    const { imported, mayHaveMissed } = await api<{ imported: number; mayHaveMissed: boolean }>("/api/sync", { method: "POST" });
+    const { imported, mayHaveMissed, totalSeen } = await api<{ imported: number; mayHaveMissed: boolean; totalSeen?: number }>("/api/sync", { method: "POST" });
     if (mayHaveMissed) toast.warning("LeetCode only shows your last 20 solves, so some older ones may be missing. Log them by hand.");
-    toast.success(imported ? `${plural(imported, "solve")} added from LeetCode` : "Already up to date with LeetCode");
+    if (totalSeen === 0) {
+      toast.warning("LeetCode returned 0 recent accepted solves. Check that recent submissions are visible on your public LeetCode profile.");
+    } else {
+      toast.success(imported ? `${plural(imported, "solve")} added from LeetCode` : "Already up to date with LeetCode");
+    }
     refresh();
   } catch (error) {
     toast.error(errorText(error));

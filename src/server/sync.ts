@@ -9,7 +9,7 @@ import { ensureMemory, recompute, toEvents, type Tx } from "./memory";
 
 /** An evening solve is often logged by hand the next morning. */
 const LOGGED_LATER_MS = 12 * 3_600_000;
-export const SYNC_EVERY_MS = 10 * 60_000;
+export const SYNC_EVERY_MS = 60_000;
 
 export const isStale = (user: Pick<User, "leetcodeUsername" | "lastSyncedAt">) =>
   !!user.leetcodeUsername && Date.now() - (user.lastSyncedAt?.getTime() ?? 0) > SYNC_EVERY_MS;
@@ -18,7 +18,7 @@ export const isStale = (user: Pick<User, "leetcodeUsername" | "lastSyncedAt">) =
  * Import accepted solves from the public LeetCode profile. Each becomes an
  * unconfirmed "Good" so it is scheduled at once, and can be rated later.
  */
-export async function syncLeetCode(user: User): Promise<{ imported: number; mayHaveMissed: boolean }> {
+export async function syncLeetCode(user: User): Promise<{ imported: number; mayHaveMissed: boolean; totalSeen: number }> {
   if (!user.leetcodeUsername) throw new ApiError(400, "Add your LeetCode username in Settings first.");
   await ensureMemory(user);
   const solves = await recentAccepted(user.leetcodeUsername);
@@ -42,7 +42,7 @@ export async function syncLeetCode(user: User): Promise<{ imported: number; mayH
   }
   await prisma.user.update({ where: { id: user.id }, data: { lastSyncedAt: new Date() } });
   // The profile only lists 20; if all were new since last time, older ones may be hidden.
-  return { imported, mayHaveMissed: !!user.lastSyncedAt && fresh.length >= 20 };
+  return { imported, mayHaveMissed: !!user.lastSyncedAt && fresh.length >= 20, totalSeen: solves.length };
 }
 
 /** The event that already stands for a solve: logged by hand, or another submission that day. */
