@@ -54,24 +54,26 @@ export function RateSynced({ solves, today }: { solves: TodayData["toRate"]; tod
   };
 
   return (
-    <section>
-      <h2>How did {left.length === 1 ? "this one" : "these"} go?</h2>
-      <p className="mb-3 mt-1 text-sm text-muted-foreground">From LeetCode. They&apos;re scheduled as Good until you say otherwise.</p>
+    <section className="space-y-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2>Rate synced solves ({left.length})</h2>
+        <span className="text-xs text-muted-foreground">Counted as Good until changed</span>
+      </div>
       <ul className="panel divide-y">
         {left.slice(0, all ? undefined : SHOWN).map((s) => {
           const details = [
-            `solved ${relativeDay(s.day, today)}`,
-            s.minutes !== null ? `${s.minutes} min` : null,
+            relativeDay(s.day, today),
+            s.minutes !== null ? `${s.minutes}m` : null,
             s.failedAttempts !== null ? (s.failedAttempts === 0 ? "first try" : plural(s.failedAttempts, "failed attempt")) : null,
           ].filter(Boolean);
 
           return (
-            <li key={s.reviewId} className="grid items-center gap-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_21rem]">
+            <li key={s.reviewId} className="grid items-center gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_20rem]">
               <div className="min-w-0">
                 <Link href={`/library/${s.slug}`} className="font-semibold hover:underline">
                   {s.title}
                 </Link>
-                <p className="mt-0.5 text-sm text-muted-foreground">{details.join(" · ")}</p>
+                <p className="text-xs text-muted-foreground">{details.join(" · ")}</p>
               </div>
               <GradeButtons
                 compact
@@ -85,7 +87,7 @@ export function RateSynced({ solves, today }: { solves: TodayData["toRate"]; tod
         })}
       </ul>
       {!all && left.length > SHOWN && (
-        <Button variant="ghost" size="sm" className="mt-2" onClick={() => setAll(true)}>
+        <Button variant="ghost" size="sm" onClick={() => setAll(true)}>
           Show {plural(left.length - SHOWN, "more solve")}
         </Button>
       )}

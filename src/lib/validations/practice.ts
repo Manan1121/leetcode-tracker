@@ -15,6 +15,10 @@ export const reviewSchema = z.object({ submissionId: z.string(), grade, kind: z.
 export const rateSchema = z.object({ grade, minutes, mistakes });
 export const solveSchema = z.object({ slug, grade, kind: z.enum(["solve", "mock"]).optional(), minutes, mistakes, notes, solution, language });
 export const submissionSchema = z.object({ notes, solution, language });
+export const bulkSubmissionsSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1, "Select at least one problem.").max(500),
+  action: z.enum(["reset", "remove"]),
+});
 export const searchSchema = z.object({ q: z.string().trim().min(1, "Type a name or number.").max(100) });
 export const settingsSchema = z
   .object({

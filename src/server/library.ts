@@ -8,6 +8,7 @@ import { ensureMemory, toEvents, type EventKind } from "./memory";
 import { loadTracked, toTracked } from "./today";
 
 export interface LibraryRow {
+  submissionId: string;
   slug: string;
   number: number;
   title: string;
@@ -26,6 +27,7 @@ export async function getLibrary(user: User): Promise<{ today: DayKey; rows: Lib
   const rows = (await loadTracked(user)).map((s): LibraryRow => {
     const tracked = toTracked(s, user.timezone);
     return {
+      submissionId: s.id,
       slug: tracked.slug,
       number: s.problem.id,
       title: s.problem.title,

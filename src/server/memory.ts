@@ -1,5 +1,5 @@
 import { Prisma, type Review, type User } from "@prisma/client";
-import { dayKey, keyToDate } from "@/lib/core/dates";
+import { addDays, dayKey, keyToDate } from "@/lib/core/dates";
 import { replay, type Grade, type MemoryEvent } from "@/lib/core/memory";
 import { ApiError } from "./api";
 import { prisma } from "./db";
@@ -274,4 +274,47 @@ export async function logSolve(user: Scheduling, input: SolveInput) {
     const memory = (await recompute(tx, submission.id, user))!;
     return { submission, review, memory, problem };
   });
+}
+
+/**
+ * Reset FSRS progress on one or more tracked problems back to due-today with fresh
+ * short intervals, while keeping saved notes and solution code intact.
+ */
+export async function resetSubmissions(user: Scheduling, ids: string[]): Promise<number> {
+  const owned = await prisma.submission.findMany({
+    where: { userId: user.id, id: { in: [...new Set(ids)] } },
+    select: { id: true },
+  });
+  const ownedIds = owned.map((s) => s.id);
+  if (ownedIds.length === 0) return 0;
+
+  const baselineAt = keyToDate(addDays(dayKey(new Date(), user.timezone), -1));
+  const baseline = submissionMemoryData([{ reviewedAt: baselineAt, grade: 1, kind: "solve" }], user)!;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.review.deleteMany({ where: { submissionId: { in: ownedIds } } });
+    await tx.review.createMany({
+      data: ownedIds.map((submissionId) => ({
+        submissionId,
+        kind: "solve",
+        grade: 1,
+        confirmed: true,
+        reviewedAt: baselineAt,
+      })),
+    });
+    await tx.submission.updateMany({
+      where: { id: { in: ownedIds } },
+      data: baseline.data,
+    });
+  });
+
+  return ownedIds.length;
+}
+
+/** Remove one or more problems (and their cascaded review history) from the user's library. */
+export async function removeSubmissions(userId: string, ids: string[]): Promise<number> {
+  const { count } = await prisma.submission.deleteMany({
+    where: { userId, id: { in: [...new Set(ids)] } },
+  });
+  return count;
 }

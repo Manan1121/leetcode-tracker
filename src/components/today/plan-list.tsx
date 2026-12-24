@@ -9,82 +9,107 @@ import { leetcodeUrl, plural } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import type { TodayItem } from "@/server/today";
 
-const KIND: Record<TodayItem["kind"], { label: string; badge: string }> = {
-  recall: { label: "Quick recall", badge: "bg-muted text-foreground" },
-  resolve: { label: "Solve again", badge: "bg-shaky-wash text-shaky" },
-  new: { label: "New problem", badge: "bg-brand-wash text-foreground" },
-};
-
 export function PlanList({ items, deferred, extra }: { items: TodayItem[]; deferred: number; extra: number }) {
   const { logSolve } = useCommands();
   const reviews = items.filter((i) => i.kind !== "new");
+  const news = items.filter((i) => i.kind === "new");
   const reviewMinutes = reviews.reduce((sum, i) => sum + i.minutes, 0);
+  const newMinutes = news.reduce((sum, i) => sum + i.minutes, 0);
 
   return (
-    <section>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2>Your plan</h2>
-        {reviews.length > 0 && (
-          <Button asChild size="lg" className="max-sm:w-full">
-            <Link href={extra ? `/review?extra=${extra}` : "/review"}>Start {plural(reviews.length, "review")}, {reviewMinutes} min</Link>
-          </Button>
-        )}
-      </div>
-      <ol className="panel divide-y">
-        {items.map((item) => (
-          <li key={item.key} className="flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-4 sm:flex-nowrap sm:px-5">
-            <div className="w-12 shrink-0 leading-tight">
-              <span className="block text-2xl font-bold tabular-nums">{item.minutes}</span>
-              <span className="text-sm text-muted-foreground">min</span>
+    <div className="space-y-8">
+      {reviews.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-baseline gap-2.5">
+              <h2>Review</h2>
+              <span className="text-sm text-muted-foreground">
+                {plural(reviews.length, "problem")} · {reviewMinutes} min
+              </span>
             </div>
-            <div className={cn("min-w-0 flex-1", item.kind === "new" ? "basis-52" : "basis-0")}>
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="font-semibold">
-                  {item.submissionId ? (
-                    <Link href={`/library/${item.slug}`} className="hover:underline">{item.title}</Link>
-                  ) : (
-                    <a href={leetcodeUrl(item.slug)} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                      {item.title}
-                    </a>
-                  )}
-                </p>
-                {/* Keep pattern hidden on due reviews to avoid giving away the approach. */}
-                {item.kind === "new" && item.pattern && (
-                  <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
-                    {item.pattern}
-                  </span>
-                )}
-              </div>
-              <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
-                <span className={cn("rounded-sm px-1.5 py-0.5 text-xs font-semibold", KIND[item.kind].badge)}>
-                  {KIND[item.kind].label}
-                </span>
-                <Difficulty level={item.difficulty} />
-                <span>{item.why}</span>
-              </p>
-            </div>
-            {item.kind !== "new" && (
-              <Button asChild size="sm" variant="ghost" className="h-9">
-                <Link href={`/review?slug=${item.slug}&kind=${item.kind}`} aria-label={`Review ${item.title}`}>Review</Link>
-              </Button>
-            )}
-            {item.kind === "new" && (
-              <div className="flex gap-2 max-sm:w-full">
-                <Button asChild size="sm" variant={reviews.length ? "outline" : "default"} className="h-9 max-sm:flex-1">
-                  <a href={leetcodeUrl(item.slug)} target="_blank" rel="noopener noreferrer">Solve on LeetCode <ExternalLink /></a>
+            <Button asChild size="lg" className="max-sm:w-full">
+              <Link href={extra ? `/review?extra=${extra}` : "/review"}>
+                Start {reviews.length === 1 ? "review" : `all ${reviews.length}`}
+              </Link>
+            </Button>
+          </div>
+
+          <ul className="panel divide-y">
+            {reviews.map((item) => (
+              <li key={item.key} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
+                <div className="min-w-0">
+                  <Link href={`/library/${item.slug}`} className="font-semibold hover:underline">
+                    {item.title}
+                  </Link>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
+                    <Difficulty level={item.difficulty} />
+                    <span>·</span>
+                    <span className={cn(item.kind === "resolve" && "font-medium text-shaky")}>
+                      {item.kind === "recall" ? "Quick recall" : "Solve again"} ({item.minutes}m)
+                    </span>
+                  </div>
+                </div>
+                <Button asChild size="sm" variant="ghost" className="h-8 shrink-0">
+                  <Link href={`/review?slug=${item.slug}&kind=${item.kind}`} aria-label={`Review ${item.title}`}>
+                    Review
+                  </Link>
                 </Button>
-                <Button size="sm" variant="outline" className="h-9" onClick={() => logSolve({ slug: item.slug, title: item.title })}>Log it</Button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
-      {deferred > 0 && (
-        <p className="mt-3 max-w-[65ch] text-sm text-muted-foreground">
-          {plural(deferred, "more review is", "more reviews are")} due but {deferred === 1 ? "doesn't" : "don't"} fit today&apos;s time. {deferred === 1 ? "It" : "They"} will roll into the next few days, most fragile first.{" "}
-          <Link href="/review?all=1" className="link">Review everything now</Link>
-        </p>
+              </li>
+            ))}
+          </ul>
+
+          {deferred > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {plural(deferred, "more review")} deferred to fit your daily budget.{" "}
+              <Link href="/review?all=1" className="link">Review all due now</Link>
+            </p>
+          )}
+        </section>
       )}
-    </section>
+
+      {news.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-baseline gap-2.5">
+            <h2>New</h2>
+            <span className="text-sm text-muted-foreground">
+              {plural(news.length, "problem")} · {newMinutes} min
+            </span>
+          </div>
+
+          <ul className="panel divide-y">
+            {news.map((item) => (
+              <li key={item.key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:flex-nowrap sm:px-5">
+                <div className="min-w-0">
+                  <a href={leetcodeUrl(item.slug)} target="_blank" rel="noopener noreferrer" className="font-semibold hover:underline">
+                    {item.title}
+                  </a>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
+                    <Difficulty level={item.difficulty} />
+                    {item.pattern && (
+                      <>
+                        <span>·</span>
+                        <span>{item.pattern}</span>
+                      </>
+                    )}
+                    <span>·</span>
+                    <span>~{item.minutes}m</span>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5 max-sm:w-full">
+                  <Button asChild size="sm" variant={reviews.length === 0 ? "default" : "outline"} className="h-8 max-sm:flex-1">
+                    <a href={leetcodeUrl(item.slug)} target="_blank" rel="noopener noreferrer">
+                      Solve <ExternalLink className="size-3.5" />
+                    </a>
+                  </Button>
+                  <Button size="sm" variant="ghost" className="h-8" onClick={() => logSolve({ slug: item.slug, title: item.title })}>
+                    Log
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   );
 }

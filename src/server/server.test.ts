@@ -101,9 +101,14 @@ const state = vi.hoisted(() => {
       }),
     },
     submission: {
-      findMany: vi.fn(async ({ where, include, select }: { where?: { userId?: string; stability?: null }; include?: Record<string, unknown>; select?: Record<string, unknown> }) => {
+      findMany: vi.fn(async ({ where, include, select }: { where?: { userId?: string; stability?: null; id?: { in: string[] } }; include?: Record<string, unknown>; select?: Record<string, unknown> }) => {
         return [...submissions.values()]
-          .filter((s) => (!where?.userId || s.userId === where.userId) && (where?.stability === undefined || s.stability === where.stability))
+          .filter(
+            (s) =>
+              (!where?.userId || s.userId === where.userId) &&
+              (where?.stability === undefined || s.stability === where.stability) &&
+              (!where?.id?.in || where.id.in.includes(s.id))
+          )
           .map((s) => attachSubmission(s, { include, select }));
       }),
       findFirst: vi.fn(async ({ where, include }: { where: { id?: string; userId?: string }; include?: Record<string, unknown> }) => {
@@ -172,11 +177,27 @@ const state = vi.hoisted(() => {
         submissions.set(where.id, updated);
         return updated;
       }),
-      updateMany: vi.fn(async ({ where, data }: { where: { id: string; stability?: null }; data: Partial<Submission> }) => {
-        const existing = submissions.get(where.id);
-        if (!existing || (where.stability === null && existing.stability !== null)) return { count: 0 };
-        submissions.set(where.id, { ...existing, ...data });
-        return { count: 1 };
+      updateMany: vi.fn(async ({ where, data }: { where: { id?: string | { in: string[] }; stability?: null }; data: Partial<Submission> }) => {
+        const ids = typeof where.id === "string" ? [where.id] : where.id?.in ?? [...submissions.keys()];
+        let count = 0;
+        for (const id of ids) {
+          const existing = submissions.get(id);
+          if (!existing || (where.stability === null && existing.stability !== null)) continue;
+          submissions.set(id, { ...existing, ...data });
+          count++;
+        }
+        return { count };
+      }),
+      deleteMany: vi.fn(async ({ where }: { where: { userId?: string; id?: { in: string[] } } }) => {
+        let count = 0;
+        for (const [id, s] of submissions) {
+          if (where.userId && s.userId !== where.userId) continue;
+          if (where.id?.in && !where.id.in.includes(id)) continue;
+          submissions.delete(id);
+          for (const [rid, r] of reviews) if (r.submissionId === id) reviews.delete(rid);
+          count++;
+        }
+        return { count };
       }),
       delete: vi.fn(async ({ where }: { where: { id: string } }) => {
         const row = submissions.get(where.id)!;
@@ -266,6 +287,19 @@ const state = vi.hoisted(() => {
         const updated = { ...existing, ...patch } as Review;
         reviews.set(where.id, updated);
         return updated;
+      }),
+      createMany: vi.fn(async ({ data }: { data: Array<Partial<Review> & { submissionId: string }> }) => {
+        for (const item of data) await client.review.create({ data: item });
+        return { count: data.length };
+      }),
+      deleteMany: vi.fn(async ({ where }: { where: { submissionId?: { in: string[] } } }) => {
+        let count = 0;
+        for (const [id, r] of reviews) {
+          if (where.submissionId?.in && !where.submissionId.in.includes(r.submissionId)) continue;
+          reviews.delete(id);
+          count++;
+        }
+        return { count };
       }),
       delete: vi.fn(async ({ where }: { where: { id: string } }) => {
         const existing = reviews.get(where.id)!;
@@ -361,7 +395,7 @@ vi.mock("@/lib/email/service", () => ({
 import { GET as runReminderCron } from "@/app/api/cron/send-reminders/route";
 import { CATALOG } from "@/lib/core/patterns";
 import { getRateLimitIdentifier, rateLimit, resetMemoryRateLimits } from "@/lib/rate-limit";
-import { logSolve, recomputeAll, undoReview } from "@/server/memory";
+import { logSolve, recomputeAll, removeSubmissions, resetSubmissions, undoReview } from "@/server/memory";
 import { getPattern } from "@/server/patterns";
 import { captureSolve, syncLeetCode } from "@/server/sync";
 import { getToday, loadTracked } from "@/server/today";
@@ -672,5 +706,46 @@ describe("pattern full problem list and Today synced solve previews", () => {
     expect(today.toRate[0].minutes).toBe(15);
     expect(today.toRate[0].failedAttempts).toBe(1);
     expect(today.toRate[0].intervals[3]).toBeGreaterThan(0);
+  });
+});
+
+describe("library bulk reset and remove", () => {
+  beforeEach(() => {
+    state.reset();
+    vi.clearAllMocks();
+  });
+
+  it("resets FSRS progress to due-today while preserving saved notes and code, and removes selected problems safely", async () => {
+    const user = makeUser();
+    const otherUser = makeUser({ id: "user_2", email: "bob@example.com" });
+
+    const s1 = await logSolve(user, {
+      slug: "two-sum",
+      grade: 4,
+      minutes: 6,
+      notes: "Use a hash map",
+      solution: "def twoSum(): pass",
+    });
+    const s2 = await logSolve(user, { slug: "valid-anagram", grade: 4, minutes: 7 });
+    const other = await logSolve(otherUser, { slug: "contains-duplicate", grade: 3, minutes: 9 });
+
+    // Resetting s1 + attempting to pass otherUser's submission ID only resets user's own problem
+    const resetCount = await resetSubmissions(user, [s1.submission.id, other.submission.id]);
+    expect(resetCount).toBe(1);
+
+    const afterReset = state.submissions.get(s1.submission.id)!;
+    expect(afterReset.notes).toBe("Use a hash map");
+    expect(afterReset.solution).toBe("def twoSum(): pass");
+    expect(afterReset.interval).toBe(1);
+    expect(afterReset.reviewCount).toBe(0);
+
+    const today = await getToday(user);
+    expect(today.items.some((i) => i.slug === "two-sum" && i.kind === "resolve")).toBe(true);
+
+    // Removing s2 + otherUser's ID only deletes user's s2
+    const removedCount = await removeSubmissions(user.id, [s2.submission.id, other.submission.id]);
+    expect(removedCount).toBe(1);
+    expect(state.submissions.has(s2.submission.id)).toBe(false);
+    expect(state.submissions.has(other.submission.id)).toBe(true);
   });
 });
