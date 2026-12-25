@@ -50,6 +50,20 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           )}
         </p>
 
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
+          <div className="min-w-0">
+            <p className="break-words font-semibold">
+              {data.focusList ? `Preparing for: ${data.focusList.name}` : "General practice"}
+            </p>
+            <p className="text-muted-foreground">
+              {data.focusList ? "Company-only · New questions and reviews stay in this list." : "New questions and reviews from across your library and catalog."}
+            </p>
+          </div>
+          <Link href="/library?view=lists" className="link shrink-0">
+            {data.focusList ? "Change list" : "Choose a company list"}
+          </Link>
+        </div>
+
         {(data.spentMinutes > 0 || planned > 0) && (
           <div className="space-y-1.5 pt-1">
             <div className="flex justify-between text-xs tabular-nums text-muted-foreground">
@@ -83,15 +97,21 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       ) : (
         <section className="panel space-y-3 p-5 sm:p-6">
           <h2 className="text-lg">
-            {data.done.length > 0 ? "You're done for today" : "Nothing due right now"}
+            {data.focusList?.total === 0 ? "This list is empty" : data.focusList?.remaining === 0 && data.deferred === 0 ? "All list problems solved" : data.done.length > 0 ? "You're done for today" : "Nothing due right now"}
           </h2>
           <p className="max-w-[58ch] text-sm text-muted-foreground">
-            {data.phase === "taper"
+            {data.focusList?.total === 0
+              ? "Add problems to this list or choose another company list to build your plan."
+              : data.focusList?.remaining === 0 && data.deferred === 0
+              ? "Reviews will appear here when scheduled. Choose another list if you want new questions."
+              : data.phase === "taper"
               ? "No new topics in the final week before your interview. Rest up, or run a short mock to stay sharp."
+              : data.focusList
+              ? "No more questions from this list fit today's plan. Add time or manage your list; premium-only questions are excluded."
               : "You've covered today's planned work. Add extra time if you want to keep going."}
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
-            {data.phase !== "taper" && (
+            {data.phase !== "taper" && (!data.focusList || data.focusList.remaining > 0 || data.deferred > 0) && (
               <Button asChild variant="outline" size="sm">
                 <Link href={`/today?extra=${extra + 1}`} scroll={false}>Add {EXTRA_MINUTES} min</Link>
               </Button>

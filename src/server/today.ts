@@ -77,6 +77,7 @@ export interface TodayData {
   daysLeft: number | null;
   dailyMinutes: number;
   spentMinutes: number;
+  focusList: { id: string; name: string; total: number; remaining: number } | null;
   items: TodayItem[];
   deferred: number;
   done: { id: string; title: string; slug: string; kind: string; grade: number }[];
@@ -102,7 +103,11 @@ export interface TodayData {
 /** @param extraMinutes added to today's budget when someone chooses to keep going */
 export async function getToday(user: User, extraMinutes = 0): Promise<TodayData> {
   const today = dayKey(new Date(), user.timezone);
-  const rows = await loadTracked(user);
+  const [allRows, focus] = await Promise.all([loadTracked(user), getFocusList(user.id)]);
+  // Filter before planning so due reviews, early taper reviews, and extra time
+  // all obey the same list boundary. An empty active list stays empty.
+  const allowed = focus ? new Set(focus.problems.map((p) => p.slug)) : null;
+  const rows = allowed ? allRows.filter((s) => allowed.has(s.problem.titleSlug)) : allRows;
   const tracked = rows.map((s) => toTracked(s, user.timezone));
   const phase = phaseFor(today, user.interviewDate);
   const daysLeft = user.interviewDate && user.interviewDate >= today ? diffDays(today, user.interviewDate) : null;
@@ -113,9 +118,10 @@ export async function getToday(user: User, extraMinutes = 0): Promise<TodayData>
   const spentMinutes = spent(doneToday);
 
   const byId = new Map(rows.map((s) => [s.id, s]));
-  const focus = await getFocusList(user.id);
-  const fromList = focus ? pickFromList(focus, tracked, today, NEW_PICKS) : [];
-  const newPicks = [...fromList, ...pickNew(tracked, today, NEW_PICKS - fromList.length, new Set(fromList.map((p) => p.problem.slug)))];
+  const newPicks = focus
+    ? pickFromList(focus, tracked, today, NEW_PICKS)
+    : pickNew(tracked, today, NEW_PICKS);
+  const solved = new Set(tracked.map((p) => p.slug));
   const plan = buildPlan({
     today,
     phase,
@@ -170,6 +176,12 @@ export async function getToday(user: User, extraMinutes = 0): Promise<TodayData>
     daysLeft,
     dailyMinutes: user.dailyMinutes,
     spentMinutes,
+    focusList: focus ? {
+      id: focus.id,
+      name: focus.name,
+      total: focus.problems.length,
+      remaining: focus.problems.filter((p) => !solved.has(p.slug)).length,
+    } : null,
     items,
     deferred: plan.deferred,
     done: doneToday
@@ -193,9 +205,9 @@ export async function getToday(user: User, extraMinutes = 0): Promise<TodayData>
           intervals: previewIntervals(toEvents(others, user.timezone), day, user.desiredRetention),
         };
       }),
-    streak: streak(new Set(events.map((e) => e.day)), today),
+    streak: streak(new Set(allRows.flatMap((s) => s.reviews.map((r) => dayKey(r.reviewedAt, user.timezone)))), today),
     patterns: readiness(tracked, user.interviewDate && daysLeft !== null ? user.interviewDate : today),
-    tracked: rows.length,
+    tracked: allRows.length,
     upcoming: Array.from({ length: Math.max(14, Math.min(daysLeft ?? 0, 180)) }, (_, i) => {
       const day = addDays(today, i + 1);
       return { day, count: dueByDay.get(day) ?? 0 };

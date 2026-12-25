@@ -1,11 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Problem, Review, Submission, SyncedSolve, User } from "@prisma/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Problem, Review, Submission, StudyList, SyncedSolve, User } from "@prisma/client";
 
 const state = vi.hoisted(() => {
   let seq = 1;
   const nextId = (prefix: string) => `${prefix}_${seq++}`;
 
   const users = new Map<string, User>();
+  const studyLists = new Map<string, StudyList>();
   const problems = new Map<number, Problem>();
   const submissions = new Map<string, Submission>();
   const reviews = new Map<string, Review>();
@@ -16,6 +17,7 @@ const state = vi.hoisted(() => {
     seq = 1;
     transactionCalls = 0;
     users.clear();
+    studyLists.clear();
     problems.clear();
     submissions.clear();
     reviews.clear();
@@ -342,7 +344,9 @@ const state = vi.hoisted(() => {
       deleteMany: vi.fn(async () => ({ count: 0 })),
     },
     studyList: {
-      findFirst: vi.fn(async () => null),
+      findFirst: vi.fn(async ({ where }: { where: { userId: string; focus: boolean } }) =>
+        [...studyLists.values()].find((list) => list.userId === where.userId && list.focus === where.focus) ?? null
+      ),
     },
     $queryRaw: vi.fn(async () => {
       throw new Error("DB disabled in unit test");
@@ -357,6 +361,7 @@ const state = vi.hoisted(() => {
 
   return {
     users,
+    studyLists,
     problems,
     submissions,
     reviews,
@@ -398,6 +403,7 @@ import { getRateLimitIdentifier, rateLimit, resetMemoryRateLimits } from "@/lib/
 import { logSolve, recomputeAll, removeSubmissions, resetSubmissions, undoReview } from "@/server/memory";
 import { getPattern } from "@/server/patterns";
 import { captureSolve, syncLeetCode } from "@/server/sync";
+import { getSession } from "@/server/review-session";
 import { getToday, loadTracked } from "@/server/today";
 
 function makeUser(overrides: Partial<User> = {}): User {
@@ -747,5 +753,137 @@ describe("library bulk reset and remove", () => {
     expect(removedCount).toBe(1);
     expect(state.submissions.has(s2.submission.id)).toBe(false);
     expect(state.submissions.has(other.submission.id)).toBe(true);
+  });
+});
+
+
+describe("company-only Today plans", () => {
+  beforeEach(() => {
+    state.reset();
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-25T15:00:00Z"));
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  function selectList(slugs: string[], id = "acme", userId = "user_1") {
+    for (const list of state.studyLists.values()) {
+      if (list.userId === userId) list.focus = false;
+    }
+    for (const slug of slugs) {
+      const p = CATALOG.find((p) => p.slug === slug)!;
+      state.problems.set(p.id, { id: p.id, title: p.title, titleSlug: p.slug, difficulty: p.difficulty, topics: p.topics, paidOnly: p.paidOnly });
+    }
+    state.studyLists.set(id, { id, userId, name: id === "acme" ? "Acme" : "Other company", slugs, focus: true, createdAt: new Date() });
+  }
+
+  async function dueProblem(user: User, slug: string) {
+    const { submission } = await logSolve(user, { slug, grade: 3, minutes: 5 });
+    const row = state.submissions.get(submission.id)!;
+    row.solvedAt = new Date("2026-12-01T12:00:00Z");
+    row.lastReviewedAt = new Date("2026-12-01T12:00:00Z");
+    row.nextReviewDate = new Date("2026-12-24T00:00:00Z");
+    for (const review of state.reviews.values()) {
+      if (review.submissionId === row.id) review.reviewedAt = row.solvedAt;
+    }
+    return row;
+  }
+
+  it("restricts new questions and due reviews to the active list, even with extra time", async () => {
+    const user = makeUser({ dailyMinutes: 120 });
+    await dueProblem(user, "two-sum");
+    await dueProblem(user, "contains-duplicate");
+    selectList(["two-sum", "valid-anagram"]);
+
+    const data = await getToday(user, 180);
+    expect(data.focusList).toEqual({ id: "acme", name: "Acme", total: 2, remaining: 1 });
+    expect(data.items.map((i) => [i.slug, i.kind])).toEqual([["two-sum", "recall"], ["valid-anagram", "new"]]);
+    expect(data.deferred).toBe(0);
+    const cards = await getSession(user, { extraMinutes: 600 });
+    expect(cards.map((c) => c.slug)).toEqual(["two-sum"]);
+  });
+
+  it("does not refill an empty active list from the catalog or library", async () => {
+    const user = makeUser();
+    await dueProblem(user, "two-sum");
+    selectList([]);
+    const data = await getToday(user, 600);
+    expect(data.items).toEqual([]);
+    expect(data.deferred).toBe(0);
+    expect(data.focusList).toMatchObject({ total: 0, remaining: 0 });
+  });
+
+  it("keeps a fully solved list focused without adding unrelated new questions", async () => {
+    const user = makeUser();
+    await logSolve(user, { slug: "two-sum", grade: 4, minutes: 5 });
+    selectList(["two-sum"]);
+    const data = await getToday(user, 600);
+    expect(data.items).toEqual([]);
+    expect(data.focusList?.remaining).toBe(0);
+  });
+
+  it("does not fall back when the only unsolved list questions require premium", async () => {
+    const user = makeUser();
+    selectList(["meeting-rooms"]);
+    const data = await getToday(user);
+    expect(data.items).toEqual([]);
+    expect(data.focusList?.remaining).toBe(1);
+  });
+
+  it("updates both new questions and reviews when switching lists, and restores general practice when disabled", async () => {
+    const user = makeUser({ dailyMinutes: 120 });
+    await dueProblem(user, "two-sum");
+    await dueProblem(user, "contains-duplicate");
+    selectList(["two-sum", "valid-anagram"]);
+    expect((await getToday(user)).items.map((i) => i.slug)).toEqual(["two-sum", "valid-anagram"]);
+
+    selectList(["contains-duplicate", "valid-parentheses"], "other");
+    const switched = await getToday(user);
+    expect(switched.focusList?.id).toBe("other");
+    expect(switched.items.map((i) => i.slug)).toEqual(["contains-duplicate", "valid-parentheses"]);
+
+    state.studyLists.get("other")!.focus = false;
+    const general = await getToday(user);
+    expect(general.focusList).toBeNull();
+    expect(general.items.filter((i) => i.kind !== "new").map((i) => i.slug)).toEqual(expect.arrayContaining(["two-sum", "contains-duplicate"]));
+    expect(general.items.some((i) => i.kind === "new")).toBe(true);
+  });
+
+  it("keeps early taper reviews and deferred counts inside the active list", async () => {
+    const user = makeUser({ dailyMinutes: 10, interviewDate: "2026-12-28" });
+    const inside = await dueProblem(user, "two-sum");
+    const outside = await dueProblem(user, "contains-duplicate");
+    inside.nextReviewDate = outside.nextReviewDate = new Date("2026-12-27T00:00:00Z");
+    selectList(["two-sum"]);
+    const taper = await getToday(user);
+    expect(taper.items.map((i) => i.slug)).toEqual(["two-sum"]);
+    expect(taper.upcoming.find((d) => d.day === "2026-12-27")?.count).toBe(1);
+
+    inside.nextReviewDate = outside.nextReviewDate = new Date("2026-12-24T00:00:00Z");
+    const noBudget = await getToday({ ...user, dailyMinutes: 0 });
+    expect(noBudget.items).toEqual([]);
+    expect(noBudget.deferred).toBe(1);
+  });
+
+  it("scopes completed work, unrated solves, and study minutes without deleting history", async () => {
+    const user = makeUser();
+    for (const [submissionId, slug] of [["1", "two-sum"], ["2", "contains-duplicate"]]) {
+      await captureSolve(user, { submissionId, slug, language: "python3", code: "pass", failedAttempts: 0, minutes: 15, solvedAt: "2026-12-25T12:00:00Z" });
+    }
+    selectList(["two-sum"]);
+    const data = await getToday(user);
+    expect(data.done.map((i) => i.slug)).toEqual(["two-sum"]);
+    expect(data.toRate.map((i) => i.slug)).toEqual(["two-sum"]);
+    expect(data.spentMinutes).toBe(15);
+    expect(await loadTracked(user)).toHaveLength(2);
+  });
+
+  it("ignores another user's active list", async () => {
+    const user = makeUser();
+    selectList([], "other", "user_2");
+    const data = await getToday(user);
+    expect(data.focusList).toBeNull();
+    expect(data.items.some((i) => i.kind === "new")).toBe(true);
   });
 });

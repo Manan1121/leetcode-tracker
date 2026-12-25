@@ -112,14 +112,14 @@ export function OwnList({ list, solved, onDeleted }: { list: StudyListData; solv
               setFocused(focus);
               void run(async () => {
                 await api(path, { method: "PATCH", body: { focus } });
-                toast.success(focus ? `New problems now come from ${list.name}` : "New problems come from your thinnest patterns again");
+                toast.success(focus ? `Today now uses only ${list.name}` : "Today is back to general practice");
               }, () => setFocused(!focus));
             }}
             className="mt-1 size-4 shrink-0 accent-brand"
           />
           <span>
-            <span className="font-semibold">Use for my daily plan</span>
-            <span className="block text-sm text-muted-foreground">New problems come from this list first, weakest patterns first.</span>
+            <span className="font-semibold">Use only this list for my daily plan</span>
+            <span className="block text-sm text-muted-foreground">Company-only mode: new questions and reviews stay in this list. Turn off for general practice.</span>
           </span>
         </label>
         <div className="flex gap-1">

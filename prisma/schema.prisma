@@ -203,7 +203,7 @@ model StudyList {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   name      String
   slugs     String[]
-  focus     Boolean  @default(false) // New problems in the daily plan come from here first
+  focus     Boolean  @default(false) // Daily plan new problems and reviews are restricted to this list
   createdAt DateTime @default(now())
 
   @@index([userId])

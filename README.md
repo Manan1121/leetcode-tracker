@@ -8,7 +8,7 @@ An interview-prep tracker. It imports your LeetCode solves, schedules each probl
 - Spaced repetition with FSRS. Every solve and review is stored, and a problem's memory is recalculated from that history, so changing a rating or undoing one is exact.
 - An optional interview date. More new patterns early, mostly reviews later, nothing new in the last week.
 - A guide to each of 18 interview patterns, with a code template, and a quick drill for recognizing them.
-- Your own study lists, pasted as links, numbers or titles. One of them can feed the daily plan.
+- Your own study lists, pasted as links, numbers or titles. Select “Use only this list for my daily plan” to enable company-only mode. Today shows the active list and limits new questions, reviews, completed work and unrated solves to it, including when adding time. Empty or fully solved lists never fall back to unrelated questions. Turn the selection off to return to general practice.
 - Library, progress and mock interviews.
 - Import from a public LeetCode profile.
 - A browser extension that logs each solve with code, failed attempts and time.
