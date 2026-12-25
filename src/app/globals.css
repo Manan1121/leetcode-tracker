@@ -3,172 +3,180 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Warm paper, black ink and LeetCode's orange. Black is for buttons and what's
+ * selected, orange is for charts, progress and highlights. Teal, amber and red
+ * describe memory: solid, shaky, forgotten.
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --font-sans: var(--font-body);
-  --font-mono: var(--font-code);
-  --radius-sm: calc(var(--radius) - 6px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--board);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--ink);
+  --color-primary-foreground: var(--on-ink);
+  --color-brand: var(--orange);
+  --color-brand-wash: var(--orange-wash);
+  --color-secondary: var(--wash);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--wash);
+  --color-muted-foreground: var(--ink-soft);
+  --color-accent: var(--orange-wash);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--red);
+  --color-border: var(--line);
+  --color-input: var(--line-strong);
+  --color-ring: var(--focus);
+  --color-solid: var(--teal);
+  /* Brighter, for bars and dots. The plain ones are dark enough for text. */
+  --color-solid-fill: #00b8a3;
+  --color-shaky-fill: var(--orange);
+  --color-forgot-fill: #e5484d;
+  --color-solid-wash: var(--teal-wash);
+  --color-shaky: var(--amber);
+  --color-shaky-wash: var(--amber-wash);
+  --color-forgot: var(--red);
+  --color-forgot-wash: var(--red-wash);
+  --font-sans: "Avenir Next", "Segoe UI Variable", "Segoe UI", "Helvetica Neue", "Nimbus Sans", sans-serif;
+  --font-mono: var(--font-code), ui-monospace, monospace;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
 }
 
 :root {
-  --font-body: "Avenir Next", "Segoe UI Variable", "Segoe UI", "Helvetica Neue", "Nimbus Sans", sans-serif;
-  --font-display: "Suisse Intl", "Avenir Next", "Segoe UI Variable", "Helvetica Neue", "Nimbus Sans", sans-serif;
-  --font-code: "Berkeley Mono", "SFMono-Regular", "Cascadia Mono", "JetBrains Mono", "Menlo", monospace;
-  --radius: 1rem;
-  --background: #f5f5f2;
-  --foreground: #111111;
-  --card: color-mix(in srgb, #ffffff 92%, transparent);
-  --card-foreground: #111111;
-  --popover: #ffffff;
-  --popover-foreground: #111111;
-  --primary: #111111;
-  --primary-foreground: #faf8f5;
-  --secondary: #ebebe6;
-  --secondary-foreground: #1f1f1f;
-  --muted: #e7e7e1;
-  --muted-foreground: #686862;
-  --accent: #fff2de;
-  --accent-foreground: #1a1a1a;
-  --destructive: #e5484d;
-  --border: #16161624;
-  --input: #1616162a;
-  --ring: #ffa116;
-  --chart-1: #ffa116;
-  --chart-2: #00b8a3;
-  --chart-3: #2f88ff;
-  --chart-4: #6f6f76;
-  --chart-5: #111111;
+  color-scheme: light;
+  --board: #f5f5f2;
+  --surface: #ffffff;
+  --wash: #ebebe6;
+  --ink: #111111;
+  --on-ink: #faf8f5;
+  --ink-soft: #62625c;
+  --line: #16161624;
+  --line-strong: #85857e;
+  --orange: #ffa116;
+  --orange-wash: #fff2de;
+  --focus: #b86a00;
+  --teal: #00786b;
+  --teal-wash: #d5f4ef;
+  --amber: #8c5200;
+  --amber-wash: #ffebc7;
+  --red: #b92e35;
+  --red-wash: #fde4e4;
+  --lift: 0 16px 34px -24px rgb(15 15 15 / 0.55);
+  --glow: radial-gradient(circle at 12% 0, #ffa11624 0, transparent 34rem), radial-gradient(circle at 92% 0, #00b8a31c 0, transparent 30rem);
 }
 
-/* ── Gunmetal Steel Dark ──────────────────────────────────────────────── */
 .dark {
-  /* Void black base with a breath of cool steel */
-  --background: #06070b;
-  /* Cool off-white — like a screen in a dark room */
-  --foreground: #d2d6e0;
-  /* Gunmetal card surfaces */
-  --card: #0c0e14;
-  --card-foreground: #d2d6e0;
-  --popover: #0e1018;
-  --popover-foreground: #d2d6e0;
-  /* Inverted for primary actions */
-  --primary: #d2d6e0;
-  --primary-foreground: #06070b;
-  /* Layered gunmetal depths */
-  --secondary: #141820;
-  --secondary-foreground: #b8bdc8;
-  --muted: #191e28;
-  --muted-foreground: #56606e;
-  /* Deep steel-blue accent */
-  --accent: #1b2035;
-  --accent-foreground: #cdd2de;
-  --destructive: #e85555;
-  /* Razor-thin silver-steel borders */
-  --border: rgba(135, 158, 215, 0.08);
-  --input: rgba(135, 158, 215, 0.1);
-  --ring: #ffa116;
-  --chart-1: #ffa116;
-  --chart-2: #00c4ae;
-  --chart-3: #5c9fff;
-  --chart-4: #8f96a8;
-  --chart-5: #d2d6e0;
+  color-scheme: dark;
+  --board: #06070b;
+  --surface: #0c0e14;
+  --wash: #191e28;
+  --ink: #d2d6e0;
+  --on-ink: #06070b;
+  --ink-soft: #a4a7b0;
+  --line: rgba(135, 158, 215, 0.08);
+  --line-strong: #74777f;
+  --orange: #ffa116;
+  --orange-wash: #33291a;
+  --focus: #ffa116;
+  --teal: #3dd6c3;
+  --teal-wash: #12352f;
+  --amber: #ffc56b;
+  --amber-wash: #3a2c14;
+  --red: #ff8a8f;
+  --red-wash: #45211f;
+  --lift: 0 16px 34px -20px rgb(0 0 0 / 0.8);
+  --glow: radial-gradient(ellipse 72% 58% at -6% -6%, rgba(18, 30, 64, 0.5) 0%, transparent 56%), radial-gradient(ellipse 58% 48% at 106% 106%, rgba(10, 16, 44, 0.55) 0%, transparent 52%), radial-gradient(ellipse 90% 20% at 50% 100%, rgba(255, 161, 22, 0.025) 0%, transparent 60%);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/40;
+    @apply border-border outline-ring/50;
   }
-
-  html,
-  body {
-    min-height: 100%;
-  }
-
   body {
     @apply bg-background text-foreground;
-    background-image:
-      radial-gradient(circle at 12% 10%, #ffa1161a 0%, transparent 38%),
-      radial-gradient(circle at 92% 4%, #00b8a314 0%, transparent 32%),
-      linear-gradient(180deg, #ffffff66 0%, #f5f5f2 36%, #f0f0eb 100%);
+    background-image: var(--glow);
+    background-repeat: no-repeat;
     text-rendering: optimizeLegibility;
   }
-
-  /* Gunmetal steel atmospheric background */
-  .dark body {
-    background-image:
-      /* Atmospheric steel-blue orb — top left */
-      radial-gradient(ellipse 72% 58% at -6% -6%, rgba(18, 30, 64, 0.5) 0%, transparent 56%),
-      /* Deep space shadow — bottom right */
-      radial-gradient(ellipse 58% 48% at 106% 106%, rgba(10, 16, 44, 0.55) 0%, transparent 52%),
-      /* Very faint warm horizontal sweep — keeps it from being pure cold */
-      radial-gradient(ellipse 90% 20% at 50% 100%, rgba(255, 161, 22, 0.025) 0%, transparent 60%);
-  }
-
   h1,
   h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    font-family: var(--font-display);
-    letter-spacing: -0.02em;
+  h3 {
+    @apply font-bold tracking-tight text-balance;
   }
-
+  h1 {
+    @apply text-3xl sm:text-4xl;
+  }
+  h2 {
+    @apply text-xl;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
   ::selection {
-    background: #111111;
-    color: #fffaf2;
-  }
-
-  .dark ::selection {
-    background: #263050;
-    color: #e8ecf5;
+    background: var(--orange);
+    color: #111111;
   }
 }
 
 @layer components {
-  .glass-panel {
-    @apply border-border/80 rounded-2xl border bg-card shadow-[0_12px_30px_-20px_rgba(17,17,17,0.45)] backdrop-blur-sm;
+  /* Inline link */
+  .link {
+    @apply font-medium text-foreground underline decoration-brand decoration-2 underline-offset-4 hover:bg-brand-wash;
   }
-
-  /* Gunmetal glass: deep shadow + faint metallic top-edge highlight */
-  .dark .glass-panel {
-    background: var(--card);
-    box-shadow:
-      inset 0 1px 0 0 rgba(255, 255, 255, 0.05),
-      0 0 0 1px rgba(135, 158, 215, 0.06),
-      0 24px 48px -14px rgba(0, 0, 0, 0.85);
+  /* A surface for grouping rows. Not for wrapping every piece of content. */
+  .panel {
+    @apply rounded-xl border bg-card;
+    box-shadow: var(--lift);
   }
-
-  .accent-line {
-    @apply h-px w-full bg-gradient-to-r from-transparent via-black/30 to-transparent;
+  .prose-notes {
+    @apply max-w-[70ch] space-y-3 leading-relaxed break-words;
   }
+  .prose-notes :is(h1, h2, h3) {
+    @apply text-base font-bold;
+  }
+  .prose-notes ul {
+    @apply list-disc space-y-1 pl-5;
+  }
+  .prose-notes ol {
+    @apply list-decimal space-y-1 pl-5;
+  }
+  .prose-notes a {
+    @apply underline decoration-brand decoration-2 underline-offset-4;
+  }
+  .prose-notes code {
+    @apply rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.88em];
+  }
+  .prose-notes pre {
+    @apply overflow-x-auto rounded-lg bg-muted p-3;
+  }
+  .prose-notes pre code {
+    @apply bg-transparent p-0;
+  }
+}
 
-  .dark .accent-line {
-    background: linear-gradient(to right, transparent, rgba(135, 158, 215, 0.18), transparent);
+.dark .shiki,
+.dark .shiki span {
+  color: var(--shiki-dark) !important;
+}
+.shiki {
+  background: transparent !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

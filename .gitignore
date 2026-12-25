@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -71,9 +72,15 @@ yarn-error.log*
 # IDE
 .vscode/
 .idea/
+.claude/
 *.swp
 *.swo
 .DS_Store
+
+# Archives
+*.tgz
+*.xpi
+leetcode-tracker-extension.zip
 
 # Testing
 coverage/

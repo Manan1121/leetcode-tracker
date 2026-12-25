@@ -1,82 +1,35 @@
-import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { registerSchema } from "@/lib/validations/auth";
-import { rateLimit, getRateLimitIdentifier } from "@/lib/rate-limit";
-import { z } from "zod";
+import { ApiError, publicRoute } from "@/server/api";
+import { prisma } from "@/server/db";
 
-const prisma = new PrismaClient();
 const BCRYPT_ROUNDS = 12;
+const DUPLICATE_EMAIL = "An account with this email already exists";
 
-export async function POST(request: NextRequest) {
+export const POST = publicRoute(registerSchema, "register", 3, async ({ email, password, name }) => {
+  const normalizedEmail = email.toLowerCase();
+  const existingUser = await prisma.user.findUnique({ where: { email: normalizedEmail }, select: { id: true } });
+  if (existingUser) throw new ApiError(400, DUPLICATE_EMAIL);
+
+  const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
+
   try {
-    // Rate limiting
-    const identifier = getRateLimitIdentifier(request);
-    if (!rateLimit(identifier, 3, 15 * 60 * 1000)) { // 3 attempts per 15 minutes
-      return NextResponse.json(
-        { error: "Too many registration attempts. Please try again later." },
-        { status: 429 }
-      );
-    }
-
-    const body = await request.json();
-    
-    // Validate input
-    let validatedData;
-    try {
-      validatedData = registerSchema.parse(body);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return NextResponse.json(
-          { error: error.issues[0].message },
-          { status: 400 }
-        );
-      }
-      return NextResponse.json(
-        { error: "Invalid input" },
-        { status: 400 }
-      );
-    }
-
-    const { email, password, name } = validatedData;
-
-    // Check if user already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email: email.toLowerCase() }
-    });
-
-    if (existingUser) {
-      return NextResponse.json(
-        { error: "An account with this email already exists" },
-        { status: 400 }
-      );
-    }
-
-    // Hash password with stronger rounds
-    const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
-
-    // Create user
     const user = await prisma.user.create({
       data: {
-        email: email.toLowerCase(),
+        email: normalizedEmail,
         password: hashedPassword,
-        name,
-      }
+        name: name?.trim() || null,
+      },
     });
-
-    return NextResponse.json({
+    return {
       message: "Account created successfully",
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name
-      }
-    });
+      user: { id: user.id, email: user.email, name: user.name },
+    };
   } catch (error) {
-    console.error("Registration error:", error);
-    return NextResponse.json(
-      { error: "Failed to create account. Please try again." },
-      { status: 500 }
-    );
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      throw new ApiError(400, DUPLICATE_EMAIL);
+    }
+    throw error;
   }
-}
+});

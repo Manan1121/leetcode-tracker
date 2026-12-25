@@ -1,39 +1,14 @@
-import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { submissionSchema } from "@/lib/validations/practice";
+import { route } from "@/server/api";
+import { prisma } from "@/server/db";
+import { ownSubmission } from "@/server/memory";
 
-const prisma = new PrismaClient();
+export const PATCH = route<typeof submissionSchema, { id: string }>(submissionSchema, async ({ user, input, params }) => {
+  await ownSubmission(user.id, params.id);
+  await prisma.submission.update({ where: { id: params.id }, data: input });
+});
 
-export async function DELETE(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const session = await getServerSession(authOptions);
-
-  if (!session?.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    const { id } = await params;
-
-    const submission = await prisma.submission.findUnique({
-      where: { id },
-      select: { id: true, userId: true },
-    });
-
-    if (!submission || submission.userId !== session.user.id) {
-      return NextResponse.json({ error: "Submission not found" }, { status: 404 });
-    }
-
-    await prisma.submission.delete({
-      where: { id },
-    });
-
-    return NextResponse.json({ success: true, id });
-  } catch (error) {
-    console.error("Failed to delete submission:", error);
-    return NextResponse.json({ error: "Failed to delete submission" }, { status: 500 });
-  }
-}
+export const DELETE = route<never, { id: string }>(null, async ({ user, params }) => {
+  await ownSubmission(user.id, params.id);
+  await prisma.submission.delete({ where: { id: params.id } });
+});

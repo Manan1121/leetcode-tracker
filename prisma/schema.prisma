@@ -12,6 +12,7 @@ model User {
   email         String    @unique
   name          String?
   password      String?   // Optional for OAuth users
+  sessionVersion Int      @default(0) // Raised to sign out every existing session
   image         String?   // Add this line for profile pictures
   emailVerified DateTime?
   createdAt     DateTime  @default(now())
@@ -24,6 +25,20 @@ model User {
   emailNotifications Boolean @default(true)
   reviewHour        Int     @default(9)  // Hour of day to send reminders (0-23)
   timezone          String  @default("America/New_York")
+  weeklySummary     Boolean @default(true)
+  lastReminderOn    String? // Local date (yyyy-MM-dd) of the last reminder
+  lastWeeklyOn      String?
+
+  interviewDate     String? // Local date, yyyy-MM-dd
+  dailyMinutes      Int     @default(45)
+  desiredRetention  Float   @default(0.9)
+
+  leetcodeUsername  String?
+  lastSyncedAt      DateTime?
+  syncedSolves      SyncedSolve[]
+  mockSessions      MockSession[]
+  extensions        ExtensionConnection[]
+  studyLists        StudyList[]
   
   emailLogs         EmailLog[]
 
@@ -73,7 +88,9 @@ model Problem {
   id               Int      @id
   title            String
   titleSlug        String   @unique
-  difficulty       Int
+  difficulty       Int      // 1 Easy, 2 Medium, 3 Hard
+  topics           String[] @default([])
+  paidOnly         Boolean  @default(false)
   
   submissions      Submission[]
   
@@ -95,11 +112,16 @@ model Submission {
   solution        String?  @db.Text
   language        String   @default("javascript")
   
-  // Spaced repetition fields
+  // Memory state (FSRS). Always derived by replaying `reviews`.
+  stability       Float?   // Null until first computed
+  memoryDifficulty Float?
+  lapses          Int      @default(0)
+  source          String   @default("manual") // manual | leetcode | mock
+
   lastReviewedAt  DateTime?
   nextReviewDate  DateTime?
   reviewCount     Int      @default(0)
-  easeFactor      Float    @default(2.5) // For SM-2 algorithm
+  easeFactor      Float    @default(2.5) // Legacy SM-2, unused
   interval        Int      @default(1)   // Days until next review
   
   createdAt       DateTime @default(now())
@@ -119,9 +141,17 @@ model Review {
   submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
   
   reviewedAt   DateTime @default(now())
-  difficulty   Int      // 1-5: How hard was it to recall?
+  difficulty   Int?     // Legacy 1-5 rating
+  grade        Int      @default(3) // FSRS: 1 Again, 2 Hard, 3 Good, 4 Easy
+  kind         String   @default("recall") // solve | resolve | recall | mock
+  confirmed    Boolean  @default(true) // False: synced, awaiting a rating
+  mistakes     String[] @default([])
   timeSpent    Int?     // Minutes spent on review
   notes        String?  // Additional notes from review
+  // Only set when the browser extension saw the solve
+  failedAttempts Int?
+  code         String?  @db.Text
+  before       Json?    // What the last rating replaced, so it can be undone
   
   @@index([submissionId])
   @@index([reviewedAt])
@@ -139,4 +169,61 @@ model EmailLog {
   
   @@index([userId])
   @@index([sentAt])
+}
+
+// One row per accepted LeetCode submission already imported
+model SyncedSolve {
+  submissionId String   // LeetCode submission id
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  titleSlug    String
+  solvedAt     DateTime
+
+  @@id([userId, submissionId])
+  @@index([userId])
+}
+
+// A browser that may send solves. The token itself is never stored.
+model ExtensionConnection {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  browser    String?   // Null until the extension uses its code
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
+}
+
+// A list someone made themselves, such as problems for one company
+model StudyList {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  slugs     String[]
+  focus     Boolean  @default(false) // New problems in the daily plan come from here first
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model MockSession {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startedAt    DateTime @default(now())
+  minutes      Int
+  results      Json     // [{ slug, title, outcome, minutes }]
+
+  @@index([userId, startedAt])
+}
+
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
 }
