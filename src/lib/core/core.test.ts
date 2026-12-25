@@ -126,7 +126,7 @@ describe("plan", () => {
   });
   it("mixes reviews with new problems and stays near budget", () => {
     const plan = buildPlan({ ...base, reviews: [review("a"), review("b")] });
-    expect(plan.items.filter((i) => i.type === "review")).toHaveLength(2);
+    expect(plan.items.filter((i) => i.type === "review")).toHaveLength(1);
     expect(plan.items.some((i) => i.type === "new")).toBe(true);
     expect(plan.minutes).toBeLessThanOrEqual(45 * 1.15);
   });
@@ -156,14 +156,14 @@ describe("plan", () => {
   it("shrinks as you work and stops at the budget", () => {
     expect(buildPlan({ ...base, reviews: [review("a")], spentMinutes: 45 }).items).toEqual([]);
     const later = buildPlan({ ...base, spentMinutes: 30, spentOnNew: 30, reviews: [review("a")] });
-    expect(later.items.map((i) => i.kind)).toEqual(["recall", "new"].slice(0, later.items.length));
+    expect(later.items.map((i) => i.kind)).toEqual(["new"]);
     expect(later.minutes).toBeLessThanOrEqual(15 * 1.15);
   });
   it("always offers something on a tiny budget", () => {
     expect(buildPlan({ ...base, dailyMinutes: 10 }).items).toHaveLength(1);
   });
-  it("asks for code after a weak grade or a long gap", () => {
-    expect(reviewKind(review("a"), T)).toBe("recall");
+  it("always asks for code, including after strong recent attempts", () => {
+    expect(reviewKind(review("a"), T)).toBe("resolve");
     expect(reviewKind(review("a", { lastGrade: 2 }), T)).toBe("resolve");
     expect(reviewKind(review("a", { lastCodedDay: addDays(T, -31) }), T)).toBe("resolve");
   });

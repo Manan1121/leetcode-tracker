@@ -4,7 +4,7 @@ import { addDays, dateToKey, dayKey, diffDays, type DayKey } from "@/lib/core/da
 import { recallOn, replay, type Grade } from "@/lib/core/memory";
 import { isSecure, patternName, patternOf, type PatternId } from "@/lib/core/patterns";
 import { prisma } from "./db";
-import { ensureMemory, toEvents, type EventKind } from "./memory";
+import { ensureMemory, submissionMemoryData, toEvents, type EventKind } from "./memory";
 import { loadTracked, toTracked } from "./today";
 
 export interface LibraryRow {
@@ -85,7 +85,7 @@ export interface LibraryProblem {
   history: HistoryEvent[];
 }
 
-function buildCurve(reviews: { reviewedAt: Date; grade: number }[], user: User, today: DayKey, dueDay: DayKey): Curve | null {
+function buildCurve(reviews: { reviewedAt: Date; grade: number; kind: string }[], user: User, today: DayKey, dueDay: DayKey): Curve | null {
   const events = toEvents(reviews, user.timezone);
   if (events.length === 0) return null;
   const start = events[0].day;
@@ -119,6 +119,8 @@ export const getLibraryProblem = cache(async (user: User, slug: string): Promise
     include: { problem: true, reviews: { orderBy: { reviewedAt: "asc" } } },
   });
   if (!s) return null;
+  const computed = submissionMemoryData(s.reviews, user);
+  if (computed) Object.assign(s, computed.data);
 
   const today = dayKey(new Date(), user.timezone);
   const dueDay = s.nextReviewDate ? dateToKey(s.nextReviewDate) : today;

@@ -4,7 +4,7 @@ An interview-prep tracker. It imports your LeetCode solves, schedules each probl
 
 ## What it does
 
-- Today: a plan that fits your minutes per day. Quick recalls, full re-solves and new problems.
+- Today: a plan that fits your minutes per day. Full re-solves and new problems, budgeted for coding time.
 - Spaced repetition with FSRS. Every solve and review is stored, and a problem's memory is recalculated from that history, so changing a rating or undoing one is exact.
 - An optional interview date. More new patterns early, mostly reviews later, nothing new in the last week.
 - A guide to each of 18 interview patterns, with a code template, and a quick drill for recognizing them.
@@ -57,7 +57,7 @@ For Google sign-in, add `<your app address>/api/auth/callback/google` as an auth
 
 - After each solve or review you rate it Again, Hard, Good or Easy. FSRS turns the history into an estimate of how likely you are to remember the problem on any day, and the date of the next review.
 - Target recall (85%, 90% or 95%) sets how early that review comes. Higher means more reviews.
-- A problem is re-solved rather than just recalled after a weak rating, or if you have not coded it in 30 days.
+- Every review is a full coding attempt. Historical recall entries remain in history but do not affect scheduling, completed reviews, or study streaks. Grades describe needing the solution, needing hints, solving independently, or solving fluently.
 - The share of new problems depends on the interview date: about 60% of your time more than 21 days out, 30% from 8 to 21 days, none in the last 7 days, where spare time goes to the weakest memories. Without a date the plan stays a steady mix.
 - A pattern counts as solid with at least 3 problems you are predicted to recall (80% or better, with a week or more of stability).
 

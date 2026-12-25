@@ -5,7 +5,7 @@ import { patternName, patternOf, pickFromList, pickNew, readiness, type PatternR
 import { buildPlan, phaseFor, RECALL_MINUTES, type Phase } from "@/lib/core/plan";
 import { prisma } from "./db";
 import { getFocusList } from "./lists";
-import { ensureMemory, toEvents } from "./memory";
+import { ensureMemory, submissionMemoryData, toEvents } from "./memory";
 
 const NEW_PICKS = 8;
 
@@ -18,7 +18,7 @@ export type TrackedSubmission = Pick<Submission, "id" | "stability" | "lastRevie
 export async function loadTracked(user: User): Promise<TrackedSubmission[]> {
   await ensureMemory(user);
   // Omit solution, notes, review code and undo snapshots so routine reads stay light.
-  return prisma.submission.findMany({
+  const rows = await prisma.submission.findMany({
     where: { userId: user.id },
     select: {
       id: true,
@@ -32,6 +32,10 @@ export async function loadTracked(user: User): Promise<TrackedSubmission[]> {
         orderBy: { reviewedAt: "asc" },
       },
     },
+  });
+  return rows.map((s) => {
+    const computed = s.reviews.some((r) => r.kind === "recall") ? submissionMemoryData(s.reviews, user) : null;
+    return { ...s, ...(computed?.data ?? {}), reviews: s.reviews.filter((r) => r.kind !== "recall") };
   });
 }
 

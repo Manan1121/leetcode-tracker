@@ -9,8 +9,8 @@ export type EventKind = "solve" | "resolve" | "recall" | "mock";
 export type Tx = Prisma.TransactionClient;
 type Scheduling = Pick<User, "id" | "timezone" | "desiredRetention">;
 
-export const toEvents = (reviews: Pick<Review, "reviewedAt" | "grade">[], timezone: string): MemoryEvent[] =>
-  [...reviews]
+export const toEvents = (reviews: Pick<Review, "reviewedAt" | "grade" | "kind">[], timezone: string): MemoryEvent[] =>
+  [...reviews].filter((r) => r.kind !== "recall")
     .sort((a, b) => a.reviewedAt.getTime() - b.reviewedAt.getTime())
     .map((r) => ({ day: dayKey(r.reviewedAt, timezone), grade: r.grade as Grade }));
 
@@ -20,7 +20,7 @@ export function submissionMemoryData(
   reviews: Pick<Review, "reviewedAt" | "grade" | "kind">[],
   user: Pick<User, "timezone" | "desiredRetention">
 ) {
-  const ordered = [...reviews].sort((a, b) => a.reviewedAt.getTime() - b.reviewedAt.getTime());
+  const ordered = [...reviews].filter((r) => r.kind !== "recall").sort((a, b) => a.reviewedAt.getTime() - b.reviewedAt.getTime());
   const memory = replay(toEvents(ordered, user.timezone), user.desiredRetention);
   if (!memory) return null;
   const coded = ordered.filter((r) => r.kind !== "recall");
@@ -172,6 +172,7 @@ async function recordEvent(tx: Tx, user: Scheduling, submissionId: string, input
 }
 
 export async function addReview(user: Scheduling, submissionId: string, input: EventInput) {
+  if (input.kind === "recall") throw new ApiError(400, "Complete a coding attempt to record a review.");
   await ownSubmission(user.id, submissionId);
   await ensureMemory(user);
   return prisma.$transaction(async (tx) => {

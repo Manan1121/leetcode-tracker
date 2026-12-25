@@ -11,7 +11,7 @@ const language = z.string().max(40).optional();
 const slug = z.string().regex(/^[a-z0-9-]{1,120}$/, "Choose a problem from the list.");
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => !Number.isNaN(Date.parse(v)), "Enter a real date.");
 
-export const reviewSchema = z.object({ submissionId: z.string(), grade, kind: z.enum(["recall", "resolve", "mock"]), minutes, mistakes, notes });
+export const reviewSchema = z.object({ submissionId: z.string(), grade, kind: z.enum(["resolve", "mock"]), minutes, mistakes, notes });
 export const rateSchema = z.object({ grade, minutes, mistakes });
 export const solveSchema = z.object({ slug, grade, kind: z.enum(["solve", "mock"]).optional(), minutes, mistakes, notes, solution, language });
 export const submissionSchema = z.object({ notes, solution, language });

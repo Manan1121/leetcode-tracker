@@ -111,7 +111,7 @@ function Card({
   onNotesSaved: (notes: string | null) => void;
   onSkip?: () => void;
 }) {
-  const [mode, setMode] = useState(card.kind);
+  const [mode] = useState<SessionCard["kind"]>("resolve");
   const [seconds, setSeconds] = useState(0);
   const [paused, setPaused] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -259,9 +259,6 @@ function Card({
             <Button size="lg" onClick={reveal} className="max-sm:w-full">
               {mode === "recall" ? "Reveal answer" : "I'm done"}
               <kbd className="hidden font-sans text-sm font-normal opacity-75 md:inline">Space</kbd>
-            </Button>
-            <Button variant="ghost" onClick={() => setMode(mode === "recall" ? "resolve" : "recall")}>
-              {mode === "recall" ? "Code it instead" : "Just recall it"}
             </Button>
             {onSkip && <Button variant="ghost" onClick={onSkip}>Do this later</Button>}
           </div>

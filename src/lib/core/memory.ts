@@ -4,10 +4,10 @@ import { addDays, diffDays, keyToDate, type DayKey } from "./dates";
 /** 1 Again, 2 Hard, 3 Good, 4 Easy */
 export type Grade = 1 | 2 | 3 | 4;
 export const GRADES: { grade: Grade; label: string; hint: string }[] = [
-  { grade: 1, label: "Again", hint: "Couldn't do it" },
-  { grade: 2, label: "Hard", hint: "Got there, painfully" },
-  { grade: 3, label: "Good", hint: "Got it with some thought" },
-  { grade: 4, label: "Easy", hint: "Immediate" },
+  { grade: 1, label: "Again", hint: "Needed the solution" },
+  { grade: 2, label: "Hard", hint: "Needed hints or substantial debugging" },
+  { grade: 3, label: "Good", hint: "Solved independently" },
+  { grade: 4, label: "Easy", hint: "Solved independently and fluently" },
 ];
 
 export interface MemoryEvent {

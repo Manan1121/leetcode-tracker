@@ -798,7 +798,7 @@ describe("company-only Today plans", () => {
 
     const data = await getToday(user, 180);
     expect(data.focusList).toEqual({ id: "acme", name: "Acme", total: 2, remaining: 1 });
-    expect(data.items.map((i) => [i.slug, i.kind])).toEqual([["two-sum", "recall"], ["valid-anagram", "new"]]);
+    expect(data.items.map((i) => [i.slug, i.kind])).toEqual([["two-sum", "resolve"], ["valid-anagram", "new"]]);
     expect(data.deferred).toBe(0);
     const cards = await getSession(user, { extraMinutes: 600 });
     expect(cards.map((c) => c.slug)).toEqual(["two-sum"]);
@@ -851,7 +851,7 @@ describe("company-only Today plans", () => {
   });
 
   it("keeps early taper reviews and deferred counts inside the active list", async () => {
-    const user = makeUser({ dailyMinutes: 10, interviewDate: "2026-12-28" });
+    const user = makeUser({ dailyMinutes: 15, interviewDate: "2026-12-28" });
     const inside = await dueProblem(user, "two-sum");
     const outside = await dueProblem(user, "contains-duplicate");
     inside.nextReviewDate = outside.nextReviewDate = new Date("2026-12-27T00:00:00Z");
@@ -885,5 +885,22 @@ describe("company-only Today plans", () => {
     const data = await getToday(user);
     expect(data.focusList).toBeNull();
     expect(data.items.some((i) => i.kind === "new")).toBe(true);
+  });
+});
+
+
+describe("coding-only scheduling", () => {
+  it("ignores historical recall grades and dates", async () => {
+    const { submissionMemoryData } = await import("./memory");
+    const user = { timezone: "UTC", desiredRetention: 0.9 };
+    const solve = { reviewedAt: new Date("2026-12-01"), grade: 3, kind: "solve" };
+    const baseline = submissionMemoryData([solve], user);
+    for (const grade of [1, 4]) {
+      expect(submissionMemoryData([solve, { reviewedAt: new Date("2026-12-20"), grade, kind: "recall" }], user)).toEqual(baseline);
+    }
+  });
+  it("rejects recall as a completed review", async () => {
+    const { reviewSchema } = await import("@/lib/validations/practice");
+    expect(reviewSchema.safeParse({ submissionId: "test", kind: "recall", grade: 4 }).success).toBe(false);
   });
 });

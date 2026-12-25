@@ -14,7 +14,7 @@ export async function getSession(user: User, options: { slug?: string; pattern?:
   let queue: { id: string; kind: "recall" | "resolve" }[];
   if (options.slug) {
     const one = await prisma.submission.findFirst({ where: { userId: user.id, problem: { titleSlug: options.slug } }, select: { id: true } });
-    queue = one ? [{ id: one.id, kind: options.kind ?? "recall" }] : [];
+    queue = one ? [{ id: one.id, kind: "resolve" }] : [];
   } else if (options.pattern) {
     // The weakest few, due or not: this is practice someone chose to do.
     queue = (await loadTracked(user))
@@ -22,7 +22,7 @@ export async function getSession(user: User, options: { slug?: string; pattern?:
       .filter((s) => s.pattern === options.pattern)
       .sort((a, b) => recallOn(a, today) - recallOn(b, today))
       .slice(0, PATTERN_CARDS)
-      .map(({ id }) => ({ id, kind: "recall" as const }));
+      .map(({ id }) => ({ id, kind: "resolve" as const }));
   } else {
     const data = await getToday(user, options.extraMinutes ?? 0);
     queue = data.items.flatMap((i) => (i.submissionId && i.kind !== "new" ? [{ id: i.submissionId, kind: i.kind }] : []));

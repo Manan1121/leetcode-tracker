@@ -16,7 +16,7 @@ const NEW_SHARE: Record<Phase, number> = { learn: 0.6, consolidate: 0.3, taper: 
 const NEW_FACTOR = 1.25;
 /** Going slightly over budget beats refusing to start a problem. */
 const OVERRUN = 1.15;
-const RESOLVE_AFTER_DAYS = 30;
+
 
 export function phaseFor(today: DayKey, interview: DayKey | null): Phase {
   if (!interview) return "learn";
@@ -65,7 +65,9 @@ export interface Plan {
 export const newMinutes = (difficulty: number) => Math.round((SOLVE_MINUTES[difficulty] ?? 22) * NEW_FACTOR);
 
 export function reviewKind(c: ReviewCandidate, today: DayKey): "recall" | "resolve" {
-  return c.lastGrade <= 2 || diffDays(c.lastCodedDay, today) >= RESOLVE_AFTER_DAYS ? "resolve" : "recall";
+  void c;
+  void today;
+  return "resolve";
 }
 
 export function buildPlan(input: {
